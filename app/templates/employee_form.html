@@ -1,0 +1,262 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>{{ '編輯員工' if emp else '新進人員' }}</h1>
+<p class="sub">
+  {% if emp %}{{ emp.code }}　{{ emp.name }}{% else %}
+  填完這一頁，勞保、健保、勞退的投保薪資與保費就會自動算出來。{% endif %}
+</p>
+
+<form method="post" action="/employees/save" id="employee-form">
+  {% if emp %}<input type="hidden" name="id" value="{{ emp.id }}">{% endif %}
+
+  <div class="grid g2">
+    <fieldset>
+      <legend>基本資料</legend>
+      <div class="grid g2">
+        <div class="field"><label>員工編號 *</label>
+          <input type="text" name="code" required value="{{ emp.code if emp else suggested_code }}">
+          <div class="hint">要和 POS 打卡系統的員工編號一致，匯入才對得起來</div></div>
+        <div class="field"><label>姓名 *</label>
+          <input type="text" name="name" required value="{{ emp.name if emp else '' }}"></div>
+        <div class="field"><label>班表暱稱</label>
+          <input type="text" name="nickname" value="{{ emp.nickname or '' if emp else '' }}"
+                 placeholder="例：阿明哥、Alex、小芳">
+          <div class="hint">排班表上寫的稱呼。匯入班表時對不到姓名就用這裡對人，
+            沒有暱稱就留空</div></div>
+        <div class="field"><label>任用類別 *</label>
+          <select name="employment_type">
+            {% for t in types %}<option value="{{ t }}" {{ 'selected' if emp and emp.employment_type == t }}>{{ t }}</option>{% endfor %}
+          </select></div>
+        <div class="field"><label>主管職稱</label>
+          <select name="title">
+            {% for t in titles %}<option value="{{ t }}" {{ 'selected' if emp and (emp.title or '') == t }}>{{ t or '（無）' }}</option>{% endfor %}
+          </select></div>
+        <div class="field"><label>到職日期 *</label>
+          <input type="date" name="hired_on" value="{{ emp.hired_on | ymd if emp else '' }}"></div>
+        <div class="field"><label>離職日期</label>
+          <input type="date" name="resigned_on" value="{{ emp.resigned_on | ymd if emp else '' }}">
+          <div class="hint">填最後在職日</div></div>
+        <div class="field"><label>轉正職日期</label>
+          <input type="date" name="converted_fulltime_on" value="{{ emp.converted_fulltime_on | ymd if emp else '' }}"></div>
+        <div class="field"><label>身分證字號</label>
+          <input type="text" name="national_id" value="{{ emp.national_id or '' if emp else '' }}"
+                 maxlength="10" style="text-transform:uppercase"></div>
+        <div class="field"><label>出生日期</label>
+          <input type="date" name="birth_date" value="{{ emp.birth_date | ymd if emp else '' }}"></div>
+        <div class="field"><label>性別</label>
+          <select name="gender">
+            <option value="">（未填）</option>
+            <option value="女" {{ 'selected' if emp and emp.gender == '女' }}>女</option>
+            <option value="男" {{ 'selected' if emp and emp.gender == '男' }}>男</option>
+          </select></div>
+        <div class="field"><label>教育程度</label>
+          <input type="text" name="education" value="{{ emp.education or '' if emp else '' }}"></div>
+        <div class="field"><label>戶籍地</label>
+          <input type="text" name="domicile" value="{{ emp.domicile or '' if emp else '' }}"></div>
+      </div>
+      <div class="field"><label>通訊地址</label>
+        <input type="text" name="address" value="{{ emp.address or '' if emp else '' }}"></div>
+      <div class="grid g2">
+        <div class="field"><label>聯絡電話</label>
+          <input type="text" name="phone" value="{{ emp.phone or '' if emp else '' }}"></div>
+        <div class="field"><label>緊急聯絡人</label>
+          <input type="text" name="emergency_contact" value="{{ emp.emergency_contact or '' if emp else '' }}"></div>
+      </div>
+      <div class="field"><label>薪資轉帳帳號</label>
+        <input type="text" name="bank_account" value="{{ emp.bank_account or '' if emp else '' }}">
+        <div class="hint">沒填的話不會出現在薪資轉帳表</div></div>
+    </fieldset>
+
+    <div>
+      <fieldset>
+        <legend>薪資基礎</legend>
+        <div class="grid g2">
+          <div class="field" data-only="正職"><label>A. 底薪（正職，月）</label>
+            <input type="number" name="base_monthly" step="1"
+                   value="{{ emp.base_monthly | round(0) | int if emp else 28500 }}">
+            {% if grades %}<div class="hint">參考：{% for g in grades %}{{ g.key }} {{ g.monthly | money0 }}　{% endfor %}</div>{% endif %}</div>
+          <div class="field" data-only="計時"><label>B. 時薪（計時）</label>
+            <input type="number" name="hourly_rate" step="1"
+                   value="{{ emp.hourly_rate | round(0) | int if emp else 196 }}">
+            {% if grades %}<div class="hint">參考：{% for g in grades %}{{ g.key }} {{ g.hourly | money0 }}　{% endfor %}</div>{% endif %}</div>
+          <div class="field" data-only="計時"><label>每日時數</label>
+            <input type="number" name="hours_per_day" step="0.1"
+                   value="{{ emp.hours_per_day if emp else 8 }}"></div>
+          <div class="field" data-only="計時"><label>每周天數</label>
+            <input type="number" name="days_per_week" step="0.1"
+                   value="{{ emp.days_per_week if emp else 5 }}"></div>
+          <div class="field"><label>C. 全勤津貼</label>
+            <input type="number" name="attendance_allowance" step="1"
+                   value="{{ emp.attendance_allowance | round(0) | int if emp else 0 }}"></div>
+          <div class="field"><label>D. 加班津貼</label>
+            <input type="number" name="overtime_allowance" step="1"
+                   value="{{ emp.overtime_allowance | round(0) | int if emp else 0 }}"></div>
+          <div class="field"><label>E. 主管加給</label>
+            <input type="number" name="supervisor_allowance" step="1"
+                   value="{{ emp.supervisor_allowance | round(0) | int if emp else 0 }}">
+            {% if supervisors %}<div class="hint">參考：{% for s in supervisors %}{{ s.key }} {{ s.monthly | money0 }}　{% endfor %}</div>{% endif %}</div>
+          <div class="field"><label>F. 輪班津貼</label>
+            <input type="number" name="shift_allowance" step="1"
+                   value="{{ emp.shift_allowance | round(0) | int if emp else 0 }}">
+            <div class="hint">2026-09 正職新制，每月 1,000。固定給與，計入約定薪資。</div></div>
+        </div>
+        <div class="note">
+          <strong>約定薪資合計：<span id="agreed-preview">0</span> 元</strong><br>
+          正職 ＝ 底薪＋全勤＋加班津貼＋主管加給＋輪班津貼；計時 ＝ 時薪 × 每日時數 × 每周天數 × 4 ＋各項津貼。<br>
+          幹部評分獎金每月隨分數浮動，屬變動薪資，**不**算在這裡。<br>
+          這個數字就是勞保、健保、勞退查級距表的依據。
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>勞保 · 職災保險</legend>
+        <div class="checkrow">
+          <input type="checkbox" id="li" name="labor_insured" value="1" {{ 'checked' if not emp or emp.labor_insured }}>
+          <label for="li">在本公司投保勞保</label></div>
+        <div class="checkrow">
+          <input type="checkbox" id="ei" name="employment_insured" value="1" {{ 'checked' if not emp or emp.employment_insured }}>
+          <label for="ei">適用就業保險</label></div>
+        <div class="hint" style="margin:-4px 0 10px">
+          雇主、合夥人、已請領老年給付再受僱、年滿 65 歲者請取消勾選，系統就只收普通事故那一段。</div>
+        <div class="grid g2">
+          <div class="field"><label>勞保加保日期</label>
+            <input type="date" name="insured_on" value="{{ emp.insured_on | ymd if emp else '' }}"></div>
+          <div class="field"><label>勞保退保日期</label>
+            <input type="date" name="uninsured_on" value="{{ emp.uninsured_on | ymd if emp else '' }}"></div>
+        </div>
+        <div class="checkrow">
+          <input type="checkbox" id="oi" name="occupational_insured" value="1" {{ 'checked' if not emp or emp.occupational_insured }}>
+          <label for="oi">投保職業災害保險</label></div>
+        <div class="hint" style="margin:-4px 0 10px">
+          職保自 111/5/1 起是<b>獨立的保險，沒有年齡上限</b>：滿 65 歲已領老年給付、
+          依法不能再保勞保的人，職保仍然強制納保，保費全額由公司負擔。
+          所以「在本公司投保勞保」沒勾，這一項還是可以（也應該）勾。</div>
+        <div class="grid g2">
+          <div class="field"><label>職保加保日期</label>
+            <input type="date" name="occupational_insured_on"
+                   value="{{ emp.occupational_insured_on | ymd if emp else '' }}">
+            <div class="hint">留空＝沿用勞保加保日，再沒有就用到職日</div></div>
+          <div class="field"><label>職保退保日期</label>
+            <input type="date" name="occupational_uninsured_on"
+                   value="{{ emp.occupational_uninsured_on | ymd if emp else '' }}">
+            <div class="hint">留空＝算到離職日。<b>不會</b>跟著勞保退保日結束
+              —— 65 歲退勞保但還在上班的人，職保要繼續</div></div>
+        </div>
+        <div class="checkrow">
+          <input type="checkbox" id="minb" name="use_minimum_bracket" value="1" {{ 'checked' if emp and emp.use_minimum_bracket }}>
+          <label for="minb">一律以最低級距投保（計時人員適用）</label></div>
+        <div class="hint" style="margin:-4px 0 10px">
+          勾選後勞保、職保、健保取自己那張表的最低級距
+          （勞保部分工時 11,100、職保與健保 29,500），
+          <b>勞退跟著勞保申報的級距走</b>（11,100 的 6% ＝ 666 元）。
+          級距是向勞保局申報的，不隨當月時數浮動 —— 等這個人的時數穩定在
+          某個級距之後，再去辦理調整即可。</div>
+        <div class="checkrow">
+          <input type="checkbox" id="pmin" name="per_minute_pay" value="1" {{ 'checked' if emp and emp.per_minute_pay }}>
+          <label for="pmin">每分鐘計薪（不打休息卡的人員，通常是老闆或主管）</label></div>
+        <div class="hint" style="margin:-4px 0 10px">
+          勾選後這個人<b>打卡幾點幾分就從幾點幾分開始計薪</b> ——
+          9:23 打上班卡就是 9:23 起算、15:03 打下班卡就算到 15:03，
+          不做 15 分鐘取整，也<b>不算遲到、不算早退</b>。<br>
+          休息改成<b>在店滿 4.5 小時自動扣 30 分鐘，一天最多就是 30 分鐘</b>
+          （一般人員是在店超過 4 小時就扣 30 分）。
+          加班、國定假日倍率、勞健保、勞退全部與一般人員完全相同。<br>
+          勾了這一項的人<b>不提繳積欠工資墊償基金</b> —— 勞基法 §28 是
+          「雇主應按其<b>常僱勞工</b>投保薪資總額…繳納」，這個勾選就是店裡
+          認定「<b>不是勞工</b>」的標記（合夥人、家屬幫忙等一樣勾這裡）。
+          <b>雇主、合夥人一定要勾</b>，沒勾就會被算進工資墊償。</div>
+        <div class="checkrow">
+          <input type="checkbox" id="mdis" name="mild_disability" value="1" {{ 'checked' if emp and emp.mild_disability }}>
+          <label for="mdis">輕度身心障礙（政府補助自付保費 1/4）</label></div>
+        <div class="hint" style="margin:-4px 0 10px">
+          勾選後，這個人自付的<b>勞保、就保、健保</b>只收 75%，另外 1/4 由縣市政府補助。
+          <b>公司負擔那一份完全不變</b>；職災保險（本來就全額公司出）、勞退、
+          二代健保補充保費都不適用。<br>
+          縣市政府會主動報送，勞保局／健保署直接在繳款單裡扣掉，公司不用申請 ——
+          所以通常是<b>次月收到繳費通知才會發現</b>。事後補勾也沒關係，
+          到薪資清冊按「重新試算」就會追溯更新，實際金額請以繳款單為準。</div>
+        <div class="grid g2">
+          <div class="field"><label>手動指定勞保投保薪資</label>
+            <input type="number" name="labor_salary_override" step="1"
+                   value="{{ emp.labor_salary_override or '' if emp else '' }}" placeholder="留空＝自動"></div>
+          <div class="field"><label>手動指定職保投保薪資</label>
+            <input type="number" name="occupational_salary_override" step="1"
+                   value="{{ emp.occupational_salary_override or '' if emp else '' }}" placeholder="留空＝自動">
+            <div class="hint">職保最低級距是 29,500，和勞保不同，所以分開設定</div></div>
+        </div>
+      </fieldset>
+    </div>
+  </div>
+
+  <div class="grid g2">
+    <fieldset>
+      <legend>健保</legend>
+      <div class="field"><label>投保身分別</label>
+        <select name="health_role">
+          {% for r in health_roles %}<option value="{{ r }}" {{ 'selected' if emp and emp.health_role == r }}>{{ r }}</option>{% endfor %}
+        </select>
+        <div class="hint">A.雇主 自付全額；B.員工 自付 30%；不投保則不計健保費</div></div>
+      <div class="grid g2">
+        <div class="field"><label>健保加保日期</label>
+          <input type="date" name="health_insured_on" value="{{ emp.health_insured_on | ymd if emp else '' }}"></div>
+        <div class="field"><label>健保退保日期</label>
+          <input type="date" name="health_uninsured_on" value="{{ emp.health_uninsured_on | ymd if emp else '' }}"></div>
+      </div>
+      <div class="field"><label>手動指定健保投保金額</label>
+        <input type="number" name="health_salary_override" step="1"
+               value="{{ emp.health_salary_override or '' if emp else '' }}" placeholder="留空＝依級距表自動"></div>
+      <div class="checkrow">
+        <input type="checkbox" id="hnsp" name="health_no_self_pay" value="1" {{ 'checked' if emp and emp.health_no_self_pay }}>
+        <label for="hnsp">免自付額（本人與眷屬都不收）</label></div>
+      <div class="field"><label>免自付額原因</label>
+        <input type="text" name="health_no_self_pay_reason"
+               value="{{ emp.health_no_self_pay_reason or '' if emp else '' }}"
+               placeholder="例：滿65歲，桃園市政府補助">
+        <div class="hint">滿 65 歲由地方政府補助保費者適用。公司負擔不受影響。</div></div>
+      <div class="note">要幫家人保健保，請先存檔，再到員工詳細頁新增眷屬。眷屬第 4 位（含）以上免收保險費。</div>
+    </fieldset>
+
+    <fieldset>
+      <legend>勞工退休金</legend>
+      <div class="checkrow">
+        <input type="checkbox" id="pe" name="pension_enrolled" value="1" {{ 'checked' if not emp or emp.pension_enrolled }}>
+        <label for="pe">由公司提繳 6%</label></div>
+      <div class="hint" style="margin:-4px 0 10px">投保單位負責人（雇主）不得由公司提繳，請取消勾選。</div>
+      <div class="field"><label>員工自提比例（0～6%）</label>
+        <input type="number" name="pension_self_rate" step="1" min="0" max="6"
+               value="{{ (emp.pension_self_rate * 100) | round(0) | int if emp else 0 }}">
+        <div class="hint">填 0～6 的整數，自提金額免計入當年度所得</div></div>
+      <div class="field"><label>手動指定月提繳工資</label>
+        <input type="number" name="pension_salary_override" step="1"
+               value="{{ emp.pension_salary_override or '' if emp else '' }}" placeholder="留空＝依級距表自動"></div>
+      <div class="grid g2">
+        <div class="field"><label>勞退提繳起始日</label>
+          <input type="date" name="pension_insured_on" value="{{ emp.pension_insured_on | ymd if emp else '' }}"></div>
+        <div class="field"><label>勞退提繳終止日</label>
+          <input type="date" name="pension_uninsured_on" value="{{ emp.pension_uninsured_on | ymd if emp else '' }}"></div>
+      </div>
+      <div class="hint" style="margin-top:-6px">
+        留空＝沿用勞保的加退保日。<strong>沒有勞保的人（例如雇主本人）想自提勞退，
+        就在這裡填日期</strong>，勞退不會因為沒勞保而算不出來。</div>
+      <div class="field"><label>特殊身分註記</label>
+        <input type="text" name="special_status" value="{{ emp.special_status or '' if emp else '' }}"
+               placeholder="例：雇主／合夥人／身心障礙／退休再就業"></div>
+    </fieldset>
+  </div>
+
+  <fieldset>
+    <legend>其他</legend>
+    <div class="field"><label>備註</label>
+      <textarea name="note">{{ emp.note or '' if emp else '' }}</textarea>
+      <div class="hint">薪資異動請直接改上面的欄位，系統會自動留下異動紀錄</div></div>
+    <div class="checkrow">
+      <input type="checkbox" id="ac" name="active" value="1" {{ 'checked' if not emp or emp.active }}>
+      <label for="ac">在職中（取消勾選＝離職存查，資料仍保留）</label></div>
+  </fieldset>
+
+  <div class="actions">
+    <button class="btn primary" type="submit">儲存</button>
+    <a class="btn" href="{{ '/employees/' ~ emp.id if emp else '/employees' }}">取消</a>
+  </div>
+</form>
+{% endblock %}

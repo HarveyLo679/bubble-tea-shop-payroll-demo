@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="actions noprint">
+  <h1 style="margin-right:auto">{{ p.label }} 薪資單</h1>
+  <button class="btn primary" onclick="window.print()">列印全部</button>
+  <a class="btn" href="/periods/{{ p.id }}/payroll">回薪資清冊</a>
+</div>
+{% if not lines %}<div class="note">尚未試算薪資。</div>{% endif %}
+
+{% for l, e in lines %}
+<div class="payslip">
+  <div class="ps-head">
+    <div>
+      <div class="ps-title">{{ company.name if company }} 薪資單</div>
+      <div class="muted">{{ company.store_name if company }}</div>
+    </div>
+    <div style="text-align:right">
+      <div><strong>{{ p.label }}</strong></div>
+      <div class="muted">{{ e.code }}　{{ e.name }}</div>
+    </div>
+  </div>
+
+  <table class="compact">
+    <tbody>
+      <tr><th style="width:130px">任用類別</th><td>{{ l.employment_type }}{{ '　' ~ l.title if l.title }}</td>
+          <th style="width:130px">當月在職天數</th><td class="num">{{ l.worked_days }} 天</td>
+          <th style="width:130px">投保天數</th><td class="num">{{ l.insured_days }} 天</td></tr>
+      <tr><th>當月遲到</th><td class="num">{{ l.late_minutes or 0 }} 分</td>
+          <th>遲到扣薪分鐘</th><td class="num">{{ l.late_paid_minutes or 0 }} 分</td>
+          <th></th><td></td></tr>
+      <tr><th>{{ '底薪（月）' if l.employment_type == '正職' else '時薪' }}</th>
+          <td class="num">{{ (e.base_monthly if e.is_fulltime else e.hourly_rate) | money0 }}</td>
+          <th>正常班時數</th><td class="num">{{ l.normal_hours | hours }}</td>
+          <th>約定薪資合計</th><td class="num">{{ e.agreed_salary | money0 }}</td></tr>
+    </tbody>
+  </table>
+
+  <div class="grid g2" style="margin-top:14px">
+    <div>
+      <h3>給付項目</h3>
+      <table class="compact">
+        <tbody>
+          {% for label, val in [
+            ('底薪（正職，依在職比例）', l.base_pay),
+            ('底薪（計時，依時數）', l.hourly_pay),
+            ('全勤津貼', l.attendance_allowance),
+            ('加班津貼', l.overtime_allowance),
+            ('主管加給', l.supervisor_allowance),
+            ('店長／儲備幹部獎金', l.manager_bonus),
+            ('達標獎金', l.target_bonus),
+            ('零差評獎金', l.zero_review_bonus),
+            ('里程津貼', l.mileage),
+            ('其他津貼（含應稅加班費）', l.other_allowance),
+            ('免稅加班費（平日）', l.ot_tax_free),
+            ('免稅加班費（國定假日）', l.ot_tax_free_holiday),
+            ('免稅特休未休折現', l.annual_leave_cash),
+          ] %}{% if val %}<tr><th>{{ label }}</th><td class="num">{{ val | money }}</td></tr>{% endif %}{% endfor %}
+          {% if l.leave_deduction_keep %}<tr><th>請假扣薪（不影響全勤）</th><td class="num neg">{{ l.leave_deduction_keep | money }}</td></tr>{% endif %}
+          {% if l.leave_deduction_lose %}<tr><th>請假扣薪（扣全勤）</th><td class="num neg">{{ l.leave_deduction_lose | money }}</td></tr>{% endif %}
+          {% if l.late_deduction %}<tr><th>遲到扣薪（當月 {{ l.late_minutes }} 分，扣除寬限後 {{ l.late_paid_minutes }} 分）</th><td class="num neg">{{ l.late_deduction | money }}</td></tr>{% endif %}
+          <tr class="total"><th>應發合計</th><td class="num">{{ (l.gross_fulltime + l.gross_parttime) | money0 }}</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div>
+      <h3>代扣項目</h3>
+      <table class="compact">
+        <tbody>
+          {% for label, val in [
+            ('代扣所得稅', l.tax_withheld),
+            ('代扣勞保費（含就保）', l.labor_fee),
+            ('代扣健保費', l.health_fee),
+            ('代扣補充保費', l.supplement_fee),
+            ('代扣勞退自提（免稅）', l.pension_self),
+            ('其他代扣', l.other_deduction),
+            ('已付現金', l.cash_paid),
+          ] %}{% if val %}<tr><th>{{ label }}</th><td class="num neg">{{ val | money }}</td></tr>{% endif %}{% endfor %}
+          <tr class="total"><th>實際轉帳金額</th><td class="num">{{ l.transfer_amount | money0 }}</td></tr>
+        </tbody>
+      </table>
+
+      <h3>公司另行負擔</h3>
+      <table class="compact">
+        <tbody>
+          <tr><th>勞保費（含職災）</th><td class="num">{{ l.employer_labor | money }}</td></tr>
+          <tr><th>健保費</th><td class="num">{{ l.employer_health | money }}</td></tr>
+          <tr><th>勞退提繳（6%）</th><td class="num">{{ l.employer_pension | money }}</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {% if l.note %}<p class="hint">備註：{{ l.note }}</p>{% endif %}
+  <div class="ps-sign">
+    <div>領款人簽章：＿＿＿＿＿＿＿＿＿＿</div>
+    <div>製表：＿＿＿＿＿＿</div>
+    <div>日期：＿＿＿＿＿＿</div>
+  </div>
+</div>
+{% endfor %}
+{% endblock %}

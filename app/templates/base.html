@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}示範茶飲人事薪資系統{% endblock %}</title>
+<link rel="stylesheet" href="/static/style.css?v={{ asset_version() }}">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧾</text></svg>">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/">
+    <span class="logo">示範茶飲</span>
+    <span class="brand-text">人事薪資系統<small>{{ company.store_name if company else '' }}</small></span>
+  </a>
+  <nav class="mainnav">
+    <a href="/" class="{{ 'on' if request.url.path == '/' }}">首頁</a>
+    <a href="/employees" class="{{ 'on' if request.url.path.startswith('/employees') }}">員工</a>
+    <a href="/periods" class="{{ 'on' if request.url.path.startswith('/periods') }}">月結與薪資</a>
+    <div class="dropdown">
+      <a href="/settings/rates" class="{{ 'on' if request.url.path.startswith('/settings') }}">設定 ▾</a>
+      <div class="menu">
+        <a href="/settings/rates">級距與費率</a>
+        <a href="/settings/salary-base">薪資基礎</a>
+        <a href="/settings/policy">出勤與遲到政策</a>
+        <a href="/settings/bonus">獎金規則</a>
+        <a href="/settings/leave-types">法定假別</a>
+        <a href="/settings/holidays">假日認定</a>
+        <a href="/settings/backup">備份資料</a>
+      </div>
+    </div>
+  </nav>
+</header>
+
+{% if periods and request.url.path.startswith('/periods/') %}
+<div class="periodbar">
+  <span class="pb-label">切換月份</span>
+  {% for q in periods[:12] %}
+    <a href="/periods/{{ q.id }}" class="chip {{ 'on' if p is defined and p and q.id == p.id }}">{{ q.label }}</a>
+  {% endfor %}
+</div>
+{% endif %}
+
+<main class="wrap">
+  {% for f in flash %}
+    <div class="flash {{ f.kind }}">{{ f.text }}</div>
+  {% endfor %}
+  {% block body %}{% endblock %}
+</main>
+
+<footer class="foot">
+  資料儲存在本機，未上傳雲端 ·
+  <a href="/settings/backup">立即備份</a> ·
+  依勞動基準法第 7 條，勞工名卡應保存至勞工離職後五年
+</footer>
+<script src="/static/app.js?v={{ asset_version() }}"></script>
+</body>
+</html>

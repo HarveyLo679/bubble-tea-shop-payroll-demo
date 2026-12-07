@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>{{ p.label }} {{ {'labor':'勞保','health':'健保','pension':'勞退'}[kind] }}明細</h1>
+<p class="sub">民國 {{ rates.year }} 年費率　·　投保天數一律以 30 天制計算</p>
+
+<div class="actions noprint">
+  {% for k, label in [('labor','勞保／職災'), ('health','健保'), ('pension','勞退')] %}
+    <a class="btn {{ 'primary' if kind == k }}" href="/periods/{{ p.id }}/insurance?kind={{ k }}">{{ label }}</a>
+  {% endfor %}
+  <a class="btn" href="/periods/{{ p.id }}/export/insurance" style="margin-left:auto">下載 Excel</a>
+  <button class="btn" onclick="window.print()">列印</button>
+</div>
+
+<div class="tablewrap">
+{% if kind == 'labor' %}
+<table>
+  <thead><tr><th>員工</th><th>類別</th><th>加保日</th><th>退保日</th>
+    <th class="num">約定薪資</th><th class="num">勞保投保薪資</th><th class="num">職保投保薪資</th>
+    <th class="num">勞保<br>天數</th><th class="num">職保<br>天數</th>
+    <th class="num">勞保費<br>員工</th>
+    <th class="num" title="輕度身心障礙由縣市政府補助的自付保費，左欄已經扣掉">政府<br>補助</th>
+    <th class="num">勞保費<br>公司</th>
+    <th class="num">職保費<br>公司</th><th>就保</th><th>備註</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr>
+      <td>{{ r.e.code }}　{{ r.e.name }}</td>
+      <td>{{ r.e.employment_type }}</td>
+      <td>{{ r.e.insured_on | ymd }}</td>
+      <td>{{ r.e.uninsured_on | ymd }}</td>
+      <td class="num">{{ r.e.agreed_salary | money }}</td>
+      <td class="num">{{ r.r.insured_salary | money }}</td>
+      <td class="num">{{ r.r.occupational_salary | money }}</td>
+      <td class="num">{{ r.r.days }}</td>
+      <td class="num">{{ r.r.occupational_days }}</td>
+      <td class="num">{{ r.r.employee_fee | money }}</td>
+      <td class="num muted">{{ r.r.subsidy | money }}</td>
+      <td class="num">{{ r.r.employer_fee | money }}</td>
+      <td class="num">{{ r.r.occupational_fee | money }}</td>
+      <td>
+        {%- if not r.e.labor_insured %}<span class="tag off">未投保</span>
+        {%- elif r.r.employment_insured %}<span class="tag ok">適用</span>
+        {%- else %}<span class="tag off">不適用</span>{% endif %}</td>
+      <td class="wrapcell muted">{{ r.r.note }}</td>
+    </tr>
+  {% endfor %}
+    <tr class="total"><td>合計</td><td colspan="8"></td>
+      <td class="num">{{ totals.employee | money }}</td>
+      <td class="num">{{ totals.subsidy | money }}</td>
+      <td class="num">{{ totals.employer | money }}</td>
+      <td class="num">{{ totals.occupational | money }}</td>
+      <td colspan="2"></td></tr>
+  </tbody>
+</table>
+{% elif kind == 'health' %}
+<table>
+  <thead><tr><th>員工</th><th>身分別</th><th>加保日</th><th>退保日</th>
+    <th class="num">投保金額</th><th class="num">健保費<br>員工</th>
+    <th class="num" title="輕度身心障礙由政府補助的自付保費，左欄已經扣掉">政府<br>補助</th>
+    <th class="num">健保費<br>公司</th>
+    <th class="num">二代健保薪資</th><th>明細</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr>
+      <td>{{ r.e.code }}　{{ r.e.name }}</td>
+      <td>{{ r.e.health_role }}</td>
+      <td>{{ r.e.health_insured_on | ymd }}</td>
+      <td>{{ r.e.health_uninsured_on | ymd }}</td>
+      <td class="num">{{ r.r.insured_salary | money }}</td>
+      <td class="num">{{ r.r.employee_fee | money }}</td>
+      <td class="num muted">{{ r.r.subsidy | money }}</td>
+      <td class="num">{{ r.r.employer_fee | money }}</td>
+      <td class="num">{{ r.r.supplement_base | money }}</td>
+      <td class="wrapcell muted">
+        {%- if r.r.mid_month_resign %}<span class="tag err">當月中途轉出，免收</span>
+        {%- else %}{% for row in r.r.rows %}{{ row.label }} {{ row.employee_fee | money0 }}{{ '（免收）' if not row.billable }}{{ '、' if not loop.last }}{% endfor %}{% endif %}
+      </td>
+    </tr>
+  {% endfor %}
+    <tr class="total"><td>合計</td><td colspan="4"></td>
+      <td class="num">{{ totals.employee | money }}</td>
+      <td class="num">{{ totals.subsidy | money }}</td>
+      <td class="num">{{ totals.employer | money }}</td>
+      <td colspan="2"></td></tr>
+  </tbody>
+</table>
+{% else %}
+<table>
+  <thead><tr><th>員工</th><th>類別</th><th class="num">月提繳工資</th><th class="num">提繳天數</th>
+    <th class="num">自提率</th><th class="num">公司提繳 6%</th><th class="num">員工自提</th><th>備註</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr>
+      <td>{{ r.e.code }}　{{ r.e.name }}</td>
+      <td>{{ r.e.employment_type }}</td>
+      <td class="num">{{ r.r.pension_salary | money }}</td>
+      <td class="num">{{ r.r.days }}</td>
+      <td class="num">{{ (r.r.self_rate * 100) | round(0) | int }}%</td>
+      <td class="num">{{ r.r.employer_fee | money }}</td>
+      <td class="num">{{ r.r.employee_fee | money }}</td>
+      <td class="wrapcell muted">{{ r.r.note }}</td>
+    </tr>
+  {% endfor %}
+    <tr class="total"><td>合計</td><td colspan="4"></td>
+      <td class="num">{{ totals.employer | money }}</td>
+      <td class="num">{{ totals.employee | money }}</td><td></td></tr>
+  </tbody>
+</table>
+{% endif %}
+</div>
+
+{% if kind == 'labor' %}
+<p class="hint">積欠工資墊償基金（公司負擔）：<strong>{{ totals.arrears | money0 }}</strong> 元
+  ＝ 全體勞保投保薪資基數合計 × {{ rates.wage_arrears_rate | pct }}
+  （<b>先加總再乘，只四捨五入一次</b>）。<br>
+  基數 ＝ 勞保投保薪資 × 當月投保天數 ÷ 30，和勞保用同一個天數比例。
+  <b>只有一般人員要提繳</b>（勞基法 §28 是為「常僱勞工」提繳）——
+  勾了「<b>每分鐘計薪</b>」的特殊人員（雇主、合夥人、家屬幫忙）不提繳。<br>
+  判斷<b>只看那個勾選</b>，所以雇主、合夥人<b>一定要記得勾</b>，沒勾就會被算進去。
+  看起來像雇主卻沒勾的，備註欄會出現提醒。<br>
+  滿 65 歲、已領老年給付再受僱的人<b>雖然不適用就業保險，但仍然是勞工</b>，
+  照樣要提繳，不會被排除。<br>
+  實際金額<b>以勞保局寄來的提繳單為準</b>，這裡算的是預估值。
+  要逐人對帳請按上面「下載 Excel」，勞保工作表最右邊有「工資墊償基數」欄。</p>
+{% endif %}
+
+{% if kind in ('labor', 'health') and totals.subsidy %}
+<p class="hint">
+  <b>政府補助</b>：勾選「輕度身心障礙」的人，自付保費由縣市政府補助 1/4
+  （《身心障礙者參加社會保險保險費補助辦法》§5）。
+  左邊「員工」那一欄<b>已經扣掉補助</b>，就是實際要從薪水裡代扣的金額。
+  <b>公司負擔完全不受影響</b>{% if kind == 'labor' %}，職災保險也不適用
+  （本來就全額由公司負擔，沒有自付額）{% endif %}。<br>
+  補助由戶籍地政府主動報送，{{ '勞保局' if kind == 'labor' else '健保署' }}直接在
+  投保單位的繳款單裡扣除，公司不必申請 —— <b>實際金額請以繳款單為準</b>。
+</p>
+{% endif %}
+{% endblock %}

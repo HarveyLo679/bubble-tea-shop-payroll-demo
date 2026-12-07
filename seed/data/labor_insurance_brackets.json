@@ -1,0 +1,191 @@
+[
+ {
+  "grade": "部份工時",
+  "min": 0,
+  "max": 11100,
+  "amount": 11100,
+  "part_time": true
+ },
+ {
+  "grade": "部份工時",
+  "min": 11101,
+  "max": 12540,
+  "amount": 12540,
+  "part_time": true
+ },
+ {
+  "grade": "部份工時",
+  "min": 12541,
+  "max": 13500,
+  "amount": 13500,
+  "part_time": true
+ },
+ {
+  "grade": "部份工時",
+  "min": 13501,
+  "max": 15840,
+  "amount": 15840,
+  "part_time": true
+ },
+ {
+  "grade": "部份工時",
+  "min": 15841,
+  "max": 16500,
+  "amount": 16500,
+  "part_time": true
+ },
+ {
+  "grade": "部份工時",
+  "min": 16501,
+  "max": 17280,
+  "amount": 17280,
+  "part_time": true
+ },
+ {
+  "grade": "部份工時",
+  "min": 17281,
+  "max": 17880,
+  "amount": 17880,
+  "part_time": true
+ },
+ {
+  "grade": "部份工時",
+  "min": 17881,
+  "max": 19047,
+  "amount": 19047,
+  "part_time": true
+ },
+ {
+  "grade": "部份工時",
+  "min": 19048,
+  "max": 20008,
+  "amount": 20008,
+  "part_time": true
+ },
+ {
+  "grade": "部份工時",
+  "min": 20009,
+  "max": 21009,
+  "amount": 21009,
+  "part_time": true
+ },
+ {
+  "grade": "部份工時",
+  "min": 21010,
+  "max": 22000,
+  "amount": 22000,
+  "part_time": true
+ },
+ {
+  "grade": "部份工時",
+  "min": 22001,
+  "max": 23100,
+  "amount": 23100,
+  "part_time": true
+ },
+ {
+  "grade": "部份工時",
+  "min": 23101,
+  "max": 24000,
+  "amount": 24000,
+  "part_time": true
+ },
+ {
+  "grade": "部份工時",
+  "min": 24001,
+  "max": 25250,
+  "amount": 25250,
+  "part_time": true
+ },
+ {
+  "grade": "部份工時",
+  "min": 25251,
+  "max": 26400,
+  "amount": 26400,
+  "part_time": true
+ },
+ {
+  "grade": "部份工時&第1級",
+  "min": 26401,
+  "max": 27600,
+  "amount": 27600,
+  "part_time": true
+ },
+ {
+  "grade": "第1級",
+  "min": 27601,
+  "max": 29500,
+  "amount": 29500,
+  "part_time": false
+ },
+ {
+  "grade": "第2級",
+  "min": 29501,
+  "max": 30300,
+  "amount": 30300,
+  "part_time": false
+ },
+ {
+  "grade": "第3級",
+  "min": 30301,
+  "max": 31800,
+  "amount": 31800,
+  "part_time": false
+ },
+ {
+  "grade": "第4級",
+  "min": 31801,
+  "max": 33300,
+  "amount": 33300,
+  "part_time": false
+ },
+ {
+  "grade": "第5級",
+  "min": 33301,
+  "max": 34800,
+  "amount": 34800,
+  "part_time": false
+ },
+ {
+  "grade": "第6級",
+  "min": 34801,
+  "max": 36300,
+  "amount": 36300,
+  "part_time": false
+ },
+ {
+  "grade": "第7級",
+  "min": 36301,
+  "max": 38200,
+  "amount": 38200,
+  "part_time": false
+ },
+ {
+  "grade": "第8級",
+  "min": 38201,
+  "max": 40100,
+  "amount": 40100,
+  "part_time": false
+ },
+ {
+  "grade": "第9級",
+  "min": 40101,
+  "max": 42000,
+  "amount": 42000,
+  "part_time": false
+ },
+ {
+  "grade": "第10級",
+  "min": 42001,
+  "max": 43900,
+  "amount": 43900,
+  "part_time": false
+ },
+ {
+  "grade": "第11級",
+  "min": 43901,
+  "max": 45800,
+  "amount": 45800,
+  "part_time": false
+ }
+]

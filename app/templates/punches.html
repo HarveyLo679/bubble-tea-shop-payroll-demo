@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>{{ p.label }} 打卡原始紀錄</h1>
+<p class="sub">POS 匯入的原始資料，僅供核對；修正請在「出勤．加班核算表」調整班表。</p>
+<div class="actions">
+  <a class="btn {{ 'primary' if not only }}" href="/periods/{{ p.id }}/punches">全部</a>
+  <a class="btn {{ 'primary' if only == 'problem' }}" href="/periods/{{ p.id }}/punches?only=problem">只看有問題的</a>
+  <a class="btn" href="/periods/{{ p.id }}/attendance">前往出勤核算表</a>
+  <input type="text" data-filter="#punchtable" placeholder="搜尋姓名／日期" style="width:200px;margin-left:auto">
+</div>
+<div class="tablewrap" id="punchtable">
+<table class="compact">
+  <thead><tr><th>日期</th><th>員工編號</th><th>姓名</th><th>上班</th><th>下班</th>
+    <th>POS 工作時數</th><th>打卡地點</th><th>狀態</th><th>問題</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr>
+      <td>{{ r.work_date | ymd }}</td><td>{{ r.employee_code }}</td><td>{{ r.employee_name or '' }}</td>
+      <td>{{ r.punch_in | hm }}</td><td>{{ r.punch_out | hm }}</td>
+      <td class="muted">{{ r.raw_hours or '' }}</td>
+      <td class="muted">{{ r.location or '' }}</td>
+      <td>{{ r.status or '' }}</td>
+      <td>{% if r.problem %}<span class="tag err">{{ r.problem }}</span>{% endif %}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="9" class="muted">沒有資料。</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>{{ p.label }} 薪資清冊</h1>
+<p class="sub">{{ lines | length }} 人　·　所有金額由出勤、請假、獎金、保險自動彙總</p>
+
+<div class="actions noprint">
+  <form method="post" action="/periods/{{ p.id }}/payroll/run" style="display:inline">
+    <button class="btn primary" {{ 'disabled' if p.locked }}
+            data-confirm="會重新計算並覆蓋目前的試算結果。確定執行？">重新試算</button>
+  </form>
+  <a class="btn" href="/periods/{{ p.id }}/export/payroll">下載 Excel</a>
+  <a class="btn" href="/periods/{{ p.id }}/payslips">薪資單</a>
+  <a class="btn" href="/periods/{{ p.id }}/transfers">轉帳表</a>
+  <a class="btn" href="/periods/{{ p.id }}/insurance">保險明細</a>
+  <button class="btn" onclick="window.print()">列印</button>
+</div>
+
+{% if stale_names %}
+  <div class="flash warn noprint">
+    <b>這份清冊是試算當下的快照，之後有 {{ stale_names | length }} 位員工的保險設定被改過：</b>
+    {{ stale_names | join('、') }}。<br>
+    清冊不會自己跟著變（已經發出去的薪資才不會被悄悄改掉）。
+    確認新設定沒問題後，按上方「<b>重新試算</b>」就會同步。
+    {% if p.locked %}<br>目前期間已鎖定，要先解除鎖定才能重算。{% endif %}
+  </div>
+{% endif %}
+
+{% if not lines %}
+  <div class="note">尚未試算。按上方「重新試算」開始。</div>
+{% else %}
+<div class="tablewrap tallwrap">
+<table class="compact">
+  <thead><tr>
+    <th class="frz">員工</th><th>類別</th><th class="num">在職<br>天數</th><th class="num">投保<br>天數</th>
+    <th class="num">底薪<br>正職</th><th class="num">底薪<br>計時</th><th class="num">正常班<br>時數</th>
+    <th class="num">全勤</th><th class="num">加班<br>津貼</th><th class="num">主管<br>加給</th>
+    <th class="num">輪班<br>津貼</th><th class="num" title="滿分金額 × 五項評分總分%">幹部<br>評分</th>
+    <th class="num">店長<br>獎金</th><th class="num">達標<br>獎金</th><th class="num">零差評<br>獎金</th>
+    <th class="num">里程</th><th class="num">其他<br>津貼</th>
+    <th class="num">請假扣薪<br>有全勤</th><th class="num">請假扣薪<br>無全勤</th>
+    <th class="num">遲到<br>分鐘</th><th class="num">遲到<br>扣薪</th>
+    <th class="num">免稅加班<br>平日</th><th class="num">免稅加班<br>國定</th><th class="num">免稅<br>特休</th>
+    <th class="num">應發<br>合計</th>
+    <th class="num">所得稅</th><th class="num">勞保</th><th class="num">健保</th>
+    <th class="num">補充<br>保費</th><th class="num">勞退<br>自提</th><th class="num">其他<br>代扣</th>
+    <th class="num">已付<br>現金</th><th class="num">轉帳<br>金額</th>
+    <th class="num">應稅<br>薪資</th><th class="num">預估<br>補充保費</th>
+    <th class="num" title="普通事故＋就業保險">公司<br>勞保</th>
+    <th class="num" title="職業災害保險：另一張保單，投保薪資與天數都和勞保各自獨立">公司<br>職保</th>
+    <th class="num">公司<br>健保</th><th class="num">公司<br>勞退</th>
+    <th>備註</th>
+  </tr></thead>
+  <tbody>
+  {% for l, e in lines %}
+    <tr>
+      <td class="frz"><a href="/employees/{{ e.id }}">{{ e.name }}</a>
+        {%- if stale.get(l.id) %} <span class="tag warn noprint"
+          title="員工設定已改，需重新試算：{{ stale[l.id] | join('；') }}">待重算</span>{% endif %}</td>
+      <td><span class="tag {{ 'ft' if l.employment_type == '正職' else 'pt' }}">{{ l.employment_type }}</span></td>
+      <td class="num">{{ l.worked_days }}</td>
+      <td class="num">{{ l.insured_days }}</td>
+      <td class="num">{{ l.base_pay | money }}</td>
+      <td class="num">{{ l.hourly_pay | money }}</td>
+      <td class="num">{{ l.normal_hours | hours }}</td>
+      <td class="num">{{ l.attendance_allowance | money }}</td>
+      <td class="num">{{ l.overtime_allowance | money }}</td>
+      <td class="num">{{ l.supervisor_allowance | money }}</td>
+      <td class="num">{{ l.shift_allowance | money }}</td>
+      <td class="num">{{ l.score_bonus | money }}</td>
+      <td class="num">{{ l.manager_bonus | money }}</td>
+      <td class="num">{{ l.target_bonus | money }}</td>
+      <td class="num">{{ l.zero_review_bonus | money }}</td>
+      <td class="num">{{ l.mileage | money }}</td>
+      <td class="num">{{ l.other_allowance | money }}</td>
+      <td class="num neg">{{ l.leave_deduction_keep | money }}</td>
+      <td class="num neg">{{ l.leave_deduction_lose | money }}</td>
+      <td class="num {{ 'neg' if l.late_minutes }}">{{ l.late_minutes or '-' }}</td>
+      <td class="num neg">{{ l.late_deduction | money }}</td>
+      <td class="num">{{ l.ot_tax_free | money }}</td>
+      <td class="num">{{ l.ot_tax_free_holiday | money }}</td>
+      <td class="num">{{ l.annual_leave_cash | money }}</td>
+      <td class="num"><strong>{{ (l.gross_fulltime + l.gross_parttime) | money }}</strong></td>
+      <td class="num neg">{{ l.tax_withheld | money }}</td>
+      <td class="num neg">{{ l.labor_fee | money }}</td>
+      <td class="num neg">{{ l.health_fee | money }}</td>
+      <td class="num neg">{{ l.supplement_fee | money }}</td>
+      <td class="num neg">{{ l.pension_self | money }}</td>
+      <td class="num neg">{{ l.other_deduction | money }}</td>
+      <td class="num neg">{{ l.cash_paid | money }}</td>
+      <td class="num"><strong>{{ l.transfer_amount | money }}</strong></td>
+      <td class="num">{{ l.taxable_salary | money }}</td>
+      <td class="num">{{ l.supplement_estimate | money }}</td>
+      <td class="num">{{ l.employer_labor | money }}</td>
+      <td class="num">{{ l.employer_occupational | money }}</td>
+      <td class="num">{{ l.employer_health | money }}</td>
+      <td class="num">{{ l.employer_pension | money }}</td>
+      <td class="wrapcell muted">{{ l.note or '' }}</td>
+    </tr>
+  {% endfor %}
+    <tr class="total">
+      <td class="frz">合計</td><td></td><td></td><td></td>
+      <td class="num">{{ totals.base_pay | money }}</td>
+      <td class="num">{{ totals.hourly_pay | money }}</td>
+      <td></td>
+      <td class="num">{{ totals.attendance_allowance | money }}</td>
+      <td class="num">{{ totals.overtime_allowance | money }}</td>
+      <td class="num">{{ totals.supervisor_allowance | money }}</td>
+      <td class="num">{{ totals.shift_allowance | money }}</td>
+      <td class="num">{{ totals.score_bonus | money }}</td>
+      <td class="num">{{ totals.manager_bonus | money }}</td>
+      <td class="num">{{ totals.target_bonus | money }}</td>
+      <td class="num">{{ totals.zero_review_bonus | money }}</td>
+      <td class="num">{{ totals.mileage | money }}</td>
+      <td class="num">{{ totals.other_allowance | money }}</td>
+      <td class="num">{{ totals.leave_deduction_keep | money }}</td>
+      <td class="num">{{ totals.leave_deduction_lose | money }}</td>
+      <td class="num">{{ totals.late_minutes or '-' }}</td>
+      <td class="num">{{ totals.late_deduction | money }}</td>
+      <td class="num">{{ totals.ot_tax_free | money }}</td>
+      <td class="num">{{ totals.ot_tax_free_holiday | money }}</td>
+      <td class="num">{{ totals.annual_leave_cash | money }}</td>
+      <td class="num">{{ (totals.gross_fulltime + totals.gross_parttime) | money }}</td>
+      <td class="num">{{ totals.tax_withheld | money }}</td>
+      <td class="num">{{ totals.labor_fee | money }}</td>
+      <td class="num">{{ totals.health_fee | money }}</td>
+      <td class="num">{{ totals.supplement_fee | money }}</td>
+      <td class="num">{{ totals.pension_self | money }}</td>
+      <td class="num">{{ totals.other_deduction | money }}</td>
+      <td class="num">{{ totals.cash_paid | money }}</td>
+      <td class="num">{{ totals.transfer_amount | money }}</td>
+      <td class="num">{{ totals.taxable_salary | money }}</td>
+      <td class="num">{{ totals.supplement_estimate | money }}</td>
+      <td class="num">{{ totals.employer_labor | money }}</td>
+      <td class="num">{{ totals.employer_occupational | money }}</td>
+      <td class="num">{{ totals.employer_health | money }}</td>
+      <td class="num">{{ totals.employer_pension | money }}</td>
+      <td></td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<div class="grid g4" style="margin-top:18px">
+  <div class="stat"><div class="k">應發薪資合計</div>
+    <div class="v">{{ (totals.gross_fulltime + totals.gross_parttime) | money0 }}</div></div>
+  <div class="stat"><div class="k">實際轉帳合計</div>
+    <div class="v">{{ totals.transfer_amount | money0 }}</div></div>
+  <div class="stat"><div class="k">公司負擔合計</div>
+    <div class="v">{{ (totals.employer_labor + totals.employer_occupational + totals.employer_health + totals.employer_pension + arrears) | money0 }}</div>
+    <div class="n">含工資墊償 {{ arrears | money0 }}</div></div>
+  <div class="stat"><div class="k">用人總成本</div>
+    <div class="v">{{ (totals.gross_fulltime + totals.gross_parttime + totals.employer_labor + totals.employer_occupational + totals.employer_health + totals.employer_pension + arrears) | money0 }}</div></div>
+</div>
+{% endif %}
+{% endblock %}

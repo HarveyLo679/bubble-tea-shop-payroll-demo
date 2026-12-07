@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>獎金規則</h1>
+<p class="sub">依當月營業額落在哪一段級距決定獎金。改這裡就好，不用改任何公式。</p>
+
+<form method="post" action="/settings/bonus">
+  <div class="card">
+    <h3>零差評獎金分配</h3>
+    <div class="grid g4">
+      {% for s in settings %}
+        <div class="field">
+          <label>{{ {'zero_review_fulltime':'正職分配比例（均分）',
+                     'zero_review_parttime':'計時分配比例（依時數）',
+                     'zero_review_manager':'店長分配比例',
+                     'zero_review_min_revenue':'發放門檻營業額'}.get(s.key, s.key) }}</label>
+          <input type="number" step="0.001" name="set_{{ s.key }}" value="{{ s.value }}">
+          <div class="hint">{{ s.note or '' }}</div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  {% for kind, label, unit in [('manager','店長獎金（營業額百分比）','pct'),
+                               ('target','達標獎金（固定金額）','amount'),
+                               ('zero_review','零差評獎金（營業額百分比）','pct')] %}
+  <div class="card">
+    <h3>{{ label }}</h3>
+    {% for ym, group in rules[kind] %}
+    <h4 style="margin:14px 0 4px">
+      {% if ym %}{{ ym // 100 }} 年 {{ '%02d' % (ym % 100) }} 月起適用
+      {% else %}最初的規則{% endif %}
+      {% if not loop.last %}<span class="muted">（已被下面的新規則接手）</span>{% endif %}
+    </h4>
+    <div class="tablewrap">
+    <table class="compact">
+      <thead><tr><th class="num">營業額下限</th><th class="num">營業額上限</th>
+        <th class="num">{{ '百分比' if unit == 'pct' else '金額' }}</th></tr></thead>
+      <tbody>
+      {% for r in group %}
+        <tr>
+          <td class="num"><input type="number" name="r{{ r.id }}_min_revenue" value="{{ r.min_revenue }}" style="width:130px"></td>
+          <td class="num"><input type="number" name="r{{ r.id }}_max_revenue" value="{{ r.max_revenue }}" style="width:130px"></td>
+          <td class="num">
+            {% if unit == 'pct' %}<input type="number" step="0.0001" name="r{{ r.id }}_pct" value="{{ r.pct }}" style="width:110px">
+            {% else %}<input type="number" name="r{{ r.id }}_amount" value="{{ r.amount }}" style="width:110px">{% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% endfor %}
+    <p class="hint">
+      規則改版時請**新增一套並標上生效年月**，不要直接改舊的數字 ——
+      舊的那一套是已經結算過的月份在用的，改下去那些月份只要重新試算，
+      金額就跟當初發出去的對不起來了。
+    </p>
+  </div>
+  {% endfor %}
+
+  <div class="actions"><button class="btn primary">儲存全部</button></div>
+</form>
+
+<div class="note">
+  <strong>發放規則</strong><br>
+  · 店長獎金：只發給主管職稱為「店長」者，並依當月在職天數比例計算。<br>
+  · 達標獎金：發給正職（不含店長），月中離職不發，金額再除以期間設定的「達標獎金除數」。<br>
+  · 零差評獎金：當月有任何負評、或營業額未達門檻就不發；否則正職均分 40%、計時依上班時數比例分 60%。
+</div>
+{% endblock %}

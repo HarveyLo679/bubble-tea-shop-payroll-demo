@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>法定假別</h1>
+<p class="sub">「給薪比例」決定請假要不要扣錢，「影響全勤」決定該員工當月還能不能領全勤津貼。</p>
+<div class="tablewrap">
+<table class="compact">
+  <thead><tr><th>簡稱</th><th>假別</th><th>給假原則</th><th class="num">全職天數</th>
+    <th>給薪比例</th><th>影響全勤</th><th>啟用</th><th>證明文件</th><th></th></tr></thead>
+  <tbody>
+  {% for t in rows %}
+    <tr>
+      <form method="post" action="/settings/leave-types/{{ t.id }}">
+      <td><strong>{{ t.code }}</strong></td>
+      <td>{{ t.name }}</td>
+      <td class="wrapcell muted">{{ t.rule or '' }}</td>
+      <td class="num">{{ t.days_full or '' }}</td>
+      <td><select name="pay_ratio" style="width:96px">
+        <option value="1.0" {{ 'selected' if t.pay_ratio == 1.0 }}>全薪</option>
+        <option value="0.5" {{ 'selected' if t.pay_ratio == 0.5 }}>半薪</option>
+        <option value="0.0" {{ 'selected' if t.pay_ratio == 0.0 }}>無薪</option>
+      </select></td>
+      <td><select name="keeps" style="width:110px">
+        <option value="1" {{ 'selected' if t.keeps_attendance_bonus }}>不扣全勤</option>
+        <option value="0" {{ 'selected' if not t.keeps_attendance_bonus }}>扣全勤</option>
+      </select></td>
+      <td><input type="checkbox" name="active" value="1" {{ 'checked' if t.active }}></td>
+      <td class="wrapcell muted">{{ t.document or '' }}</td>
+      <td><button class="btn sm">存</button></td>
+      </form>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

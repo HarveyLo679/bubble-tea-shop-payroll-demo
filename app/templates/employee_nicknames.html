@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>班表暱稱</h1>
+<p class="sub">
+  班表上寫的是平常叫的稱呼（小張、阿明、Kevin…），名冊上是全名 ——
+  匯入排班表時就靠這一欄把兩邊對起來。<b>沒填的人整個月都匯不進來</b>，
+  匯入時只會說「查無對應員工」，不會告訴你漏了誰。
+</p>
+<p class="sub">
+  <b>離職的人也要填。</b>一份年度班表裡會有年中離職的同仁，只填在職名單
+  照樣會缺。目前 {{ rows | length }} 位裡已填 <b>{{ filled }}</b> 位。
+</p>
+
+<form method="post" action="/employees/nicknames">
+  <div class="actions">
+    <div class="field" style="max-width:280px">
+      <input type="text" data-filter="#nick-table" placeholder="搜尋姓名或員工編號">
+    </div>
+    <button class="btn primary">儲存全部</button>
+  </div>
+
+  <div class="tablewrap">
+  <table id="nick-table" class="compact">
+    <thead><tr>
+      <th>編號</th><th>姓名</th><th>狀態</th><th>到職日</th><th>離職日</th>
+      <th>班表暱稱</th>
+    </tr></thead>
+    <tbody>
+    {% for e in rows %}
+      <tr>
+        <td>{{ e.code }}</td>
+        <td><a href="/employees/{{ e.id }}">{{ e.name }}</a></td>
+        <td>{{ '在職' if e.active else '離職' }}</td>
+        <td>{{ e.hired_on or '' }}</td>
+        <td>{{ e.resigned_on or '' }}</td>
+        <td><input type="text" name="nick_{{ e.id }}"
+                   value="{{ e.nickname or '' }}" style="width:150px"
+                   placeholder="班表上怎麼叫他"></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+
+  <div class="actions"><button class="btn primary">儲存全部</button></div>
+</form>
+
+<p class="hint">
+  兩個人不能填一樣的暱稱 —— 重複的話班會被排給其中一個人，另一個整個月
+  空白而且不會有提示，所以有重複時整份都不會存，會直接告訴你是哪幾個。
+</p>
+{% endblock %}

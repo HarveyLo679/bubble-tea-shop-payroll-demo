@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>員工名冊</h1>
+<p class="sub">保險投保薪資由「約定薪資合計」自動查級距表得出，不需人工查表。
+  投保薪資兩欄算的是 <b>{{ month_label }}</b>，和薪資清冊同一套算法；
+  該月沒有在保的顯示「—」。</p>
+
+<div class="actions">
+  <form method="get" class="inline" style="flex:1">
+    <div class="field" style="max-width:260px">
+      <input type="text" name="q" value="{{ q }}" placeholder="搜尋姓名或員工編號">
+    </div>
+    <div class="field" style="max-width:150px">
+      <select name="show">
+        <option value="active" {{ 'selected' if show=='active' }}>在職</option>
+        <option value="left" {{ 'selected' if show=='left' }}>離職存查</option>
+        <option value="all" {{ 'selected' if show=='all' }}>全部</option>
+      </select>
+    </div>
+    <button class="btn">篩選</button>
+  </form>
+  <a class="btn" href="/employees/nicknames">班表暱稱（一頁填完）</a>
+  <a class="btn primary" href="/employees/new">＋ 新進人員</a>
+</div>
+
+<div class="tablewrap">
+<table>
+  <thead><tr>
+    <th>編號</th><th>姓名</th><th>類別</th><th>職稱</th>
+    <th>到職日</th><th>離職日</th>
+    <th class="num">底薪/時薪</th><th class="num">約定薪資合計</th>
+    <th class="num">勞保投保薪資<br><small class="muted">{{ month_label }}</small></th>
+    <th class="num">健保投保金額<br><small class="muted">{{ month_label }}</small></th>
+    <th class="num">勞退自提</th><th>眷屬</th><th>狀態</th><th></th>
+  </tr></thead>
+  <tbody>
+  {% for r in rows %}
+    {% set e = r.e %}
+    <tr>
+      <td>{{ e.code }}</td>
+      <td><a href="/employees/{{ e.id }}">{{ e.name }}</a></td>
+      <td><span class="tag {{ 'ft' if e.is_fulltime else 'pt' }}">{{ e.employment_type }}</span></td>
+      <td>{{ e.title or '' }}</td>
+      <td>{{ e.hired_on | ymd }}</td>
+      <td>{{ e.resigned_on | ymd }}</td>
+      <td class="num">{{ (e.base_monthly if e.is_fulltime else e.hourly_rate) | money }}</td>
+      <td class="num">{{ e.agreed_salary | money }}</td>
+      <td class="num">
+        {%- if not r.labor or not r.labor.insured_salary -%}
+          <span class="muted" title="{{ month_label }}未在保">—</span>
+        {%- else -%}{{ r.labor.insured_salary | money }}{%- endif -%}</td>
+      <td class="num">
+        {%- if not r.health or not r.health.insured_salary -%}
+          <span class="muted" title="{{ month_label }}未在保">—</span>
+        {%- else -%}{{ r.health.insured_salary | money }}{%- endif -%}</td>
+      <td class="num">{{ (e.pension_self_rate * 100) | round(0) | int }}%</td>
+      <td>{{ e.dependants | length or '' }}</td>
+      <td>{% if e.active %}<span class="tag ok">在職</span>{% else %}<span class="tag off">離職</span>{% endif %}</td>
+      <td><a class="btn sm" href="/employees/{{ e.id }}/edit">編輯</a></td>
+    </tr>
+  {% else %}
+    <tr><td colspan="14" class="muted">沒有符合的員工。</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

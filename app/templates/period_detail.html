@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>{{ p.label }} 月結
+  {% if p.locked %}<span class="tag ok">已鎖定</span>{% endif %}
+</h1>
+<p class="sub">本月在職 {{ employee_count }} 人
+  {% if rates %}　·　適用民國 {{ rates.year }} 年費率{% endif %}</p>
+
+{% if p.locked %}
+<div class="note warn">此期間已鎖定，所有資料無法修改。要重新試算請先解除鎖定。</div>
+{% endif %}
+
+<div class="steps">
+  <div class="step {{ 'done' if p.revenue }}"><div class="n">1</div>
+    <div class="t">營業額與獎金參數</div><div class="d">{{ p.revenue | money0 }} 元 · 差評 {{ p.bad_reviews }}</div></div>
+  <div class="step {{ 'done' if counts.punches }}"><div class="n">2</div>
+    <div class="t">打卡匯入</div><div class="d">{{ counts.punches }} 筆 → {{ counts.days }} 個出勤日</div></div>
+  <div class="step {{ 'done' if counts.leaves }}"><div class="n">3</div>
+    <div class="t">請假與加減項</div><div class="d">請假 {{ counts.leaves }} 筆</div></div>
+  <div class="step {{ 'done' if counts.payroll }}"><div class="n">4</div>
+    <div class="t">薪資試算</div><div class="d">{{ counts.payroll }} 人已試算</div></div>
+  <div class="step {{ 'done' if counts.payroll }}"><div class="n">5</div>
+    <div class="t">列印與匯出</div><div class="d">薪資單 · 轉帳表 · 給會計師</div></div>
+</div>
+
+<div class="grid g2">
+  <div class="card">
+    <h3>① 營業額與獎金參數</h3>
+    <form method="post" action="/periods/{{ p.id }}/save">
+      <div class="grid g2">
+        <div class="field"><label>當月營業額</label>
+          <input type="number" name="revenue" step="1" value="{{ p.revenue | round(0) | int }}" {{ 'disabled' if p.locked }}>
+          <div class="hint">店長獎金、達標獎金、零差評獎金都依這個數字的級距計算</div></div>
+        <div class="field"><label>當月負評數</label>
+          <input type="number" name="bad_reviews" step="1" min="0" value="{{ p.bad_reviews }}" {{ 'disabled' if p.locked }}>
+          <div class="hint">大於 0 就不發零差評獎金</div></div>
+        <div class="field"><label>達標獎金除數</label>
+          <input type="number" name="target_divisor" step="1" min="1" value="{{ p.target_divisor }}" {{ 'disabled' if p.locked }}></div>
+        <div class="field"><label>備註</label>
+          <input type="text" name="note" value="{{ p.note or '' }}" {{ 'disabled' if p.locked }}></div>
+      </div>
+      <button class="btn primary" {{ 'disabled' if p.locked }}>儲存</button>
+      <a class="btn" href="/periods/{{ p.id }}/bonus">查看獎金試算</a>
+    </form>
+  </div>
+
+  <div class="card">
+    <h3>② 匯入 POS 打卡紀錄</h3>
+    <form method="post" action="/periods/{{ p.id }}/punches/import" enctype="multipart/form-data">
+      <div class="field"><label>打卡 CSV 檔</label>
+        <input type="file" name="file" accept=".csv,text/csv" required {{ 'disabled' if p.locked }}>
+        <div class="hint">POS 匯出的原始檔直接上傳即可（UTF-8 或 Big5 都支援）。
+          只會讀取 {{ p.label }} 的資料；重新匯入會覆蓋本期舊打卡。</div></div>
+      <button class="btn primary" {{ 'disabled' if p.locked }}>上傳並自動核算</button>
+    </form>
+    {% if counts.punches %}
+    <table class="compact" style="margin-top:14px">
+      <tbody>
+        <tr><th>已匯入打卡</th><td class="num">{{ counts.punches }} 筆</td>
+          <td><a class="btn sm" href="/periods/{{ p.id }}/punches">檢視</a></td></tr>
+        <tr><th>核算出勤日</th><td class="num">{{ counts.days }} 天</td>
+          <td><a class="btn sm" href="/periods/{{ p.id }}/attendance">出勤核算表</a></td></tr>
+        {% if counts.problems %}
+        <tr><th class="neg">需人工確認</th><td class="num neg">{{ counts.problems }} 筆</td>
+          <td><a class="btn sm danger" href="/periods/{{ p.id }}/punches?only=problem">查看</a></td></tr>
+        {% endif %}
+        {% if counts.unmatched %}
+        <tr><th class="neg">查無對應員工</th><td class="num neg">{{ counts.unmatched }} 筆</td>
+          <td><a class="btn sm danger" href="/periods/{{ p.id }}/punches?only=problem">查看</a></td></tr>
+        {% endif %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card">
+  <h3>③ 本月各項作業</h3>
+  <div class="grid g4">
+    <a class="btn" href="/periods/{{ p.id }}/shifts">排班表</a>
+    <a class="btn" href="/periods/{{ p.id }}/attendance">出勤．加班核算表</a>
+    <a class="btn" href="/periods/{{ p.id }}/leaves">請假登錄（{{ counts.leaves }}）</a>
+    <a class="btn" href="/periods/{{ p.id }}/extras">里程與加減項</a>
+    <a class="btn" href="/periods/{{ p.id }}/scores">幹部評分</a>
+    <a class="btn" href="/periods/{{ p.id }}/bonus">獎金試算</a>
+  </div>
+</div>
+
+<div class="card">
+  <h3>④ 薪資試算與報表</h3>
+  <form method="post" action="/periods/{{ p.id }}/payroll/run" style="display:inline">
+    <button class="btn primary" {{ 'disabled' if p.locked }}
+            data-confirm="會重新計算本期所有人的薪資，並覆蓋上一次的試算結果。確定執行？">
+      重新試算薪資清冊</button>
+  </form>
+  <div class="grid g4" style="margin-top:14px">
+    <a class="btn" href="/periods/{{ p.id }}/payroll">薪資清冊</a>
+    <a class="btn" href="/periods/{{ p.id }}/payslips">薪資單（可列印）</a>
+    <a class="btn" href="/periods/{{ p.id }}/transfers">薪資轉帳表</a>
+    <a class="btn" href="/periods/{{ p.id }}/insurance">勞健保勞退明細</a>
+    <a class="btn" href="/periods/{{ p.id }}/supplement">補充保費</a>
+    <a class="btn" href="/periods/{{ p.id }}/export/payroll">下載薪資清冊 Excel</a>
+    <a class="btn" href="/periods/{{ p.id }}/export/insurance">下載保險明細 Excel</a>
+    <a class="btn" href="/periods/{{ p.id }}/export/accountant">下載給會計師 Excel</a>
+  </div>
+</div>
+
+<div class="card">
+  <h3>期間管理</h3>
+  <div class="actions">
+    <form method="post" action="/periods/{{ p.id }}/lock" style="display:inline">
+      <button class="btn">{{ '解除鎖定' if p.locked else '鎖定此期間' }}</button>
+    </form>
+    <form method="post" action="/periods/{{ p.id }}/delete" style="display:inline">
+      <button class="btn danger" {{ 'disabled' if p.locked }}
+              data-confirm="會一併刪除 {{ p.label }} 的打卡、出勤、請假、獎金與薪資資料，且無法復原。確定刪除？">
+        刪除此期間</button>
+    </form>
+  </div>
+  <p class="hint">薪資發放完成後建議鎖定，避免之後不小心重算而變動已發金額。</p>
+</div>
+{% endblock %}

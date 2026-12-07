@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>級距與費率</h1>
+<p class="sub">每年勞動部、健保署公告新的分級表時，在這裡更新一次，全系統跟著改，不用碰任何公式。</p>
+
+<div class="card">
+  <h3>年度</h3>
+  <div class="actions">
+    {% for r in years %}
+      <a class="btn {{ 'primary' if current and r.id == current.id }}"
+         href="/settings/rates?year={{ r.year }}&kind={{ kind }}">民國 {{ r.year }} 年</a>
+    {% endfor %}
+  </div>
+  <form method="post" action="/settings/rates/new" class="inline">
+    <div class="field" style="width:150px"><label>新增年度（民國年）</label>
+      <input type="number" name="year" placeholder="例：116" required></div>
+    <button class="btn">建立（複製上一年）</button>
+  </form>
+  <p class="hint">新年度會先複製上一年的費率與四張級距表，再依公告修改即可。</p>
+</div>
+
+{% if current %}
+<div class="card">
+  <h3>民國 {{ current.year }} 年費率</h3>
+  <form method="post" action="/settings/rates/{{ current.id }}/save">
+    <fieldset>
+      <legend>勞工保險</legend>
+      <div class="grid g4">
+        <div class="field"><label>普通事故費率</label><input type="number" step="0.0001" name="labor_ordinary_rate" value="{{ current.labor_ordinary_rate }}"></div>
+        <div class="field"><label>就業保險費率</label><input type="number" step="0.0001" name="employment_rate" value="{{ current.employment_rate }}"></div>
+        <div class="field"><label>職災保險費率</label><input type="number" step="0.0001" name="occupational_rate" value="{{ current.occupational_rate }}">
+          <div class="hint">依行業別，飲料店 0.19%</div></div>
+        <div class="field"><label>工資墊償基金費率</label><input type="number" step="0.00001" name="wage_arrears_rate" value="{{ current.wage_arrears_rate }}"></div>
+        <div class="field"><label>勞工負擔比例</label><input type="number" step="0.01" name="labor_employee_share" value="{{ current.labor_employee_share }}"></div>
+        <div class="field"><label>雇主負擔比例</label><input type="number" step="0.01" name="labor_employer_share" value="{{ current.labor_employer_share }}"></div>
+        <div class="field"><label>政府負擔比例</label><input type="number" step="0.01" name="labor_gov_share" value="{{ current.labor_gov_share }}"></div>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>全民健康保險</legend>
+      <div class="grid g4">
+        <div class="field"><label>健保費率</label><input type="number" step="0.0001" name="health_rate" value="{{ current.health_rate }}"></div>
+        <div class="field"><label>員工負擔比例</label><input type="number" step="0.01" name="health_employee_share" value="{{ current.health_employee_share }}"></div>
+        <div class="field"><label>雇主負擔比例</label><input type="number" step="0.01" name="health_employer_share" value="{{ current.health_employer_share }}"></div>
+        <div class="field"><label>政府負擔比例</label><input type="number" step="0.01" name="health_gov_share" value="{{ current.health_gov_share }}"></div>
+        <div class="field"><label>平均眷屬人數</label><input type="number" step="0.01" name="health_avg_dependants" value="{{ current.health_avg_dependants }}">
+          <div class="hint">公司負擔計算用，健保署每年公告</div></div>
+        <div class="field"><label>眷屬計費上限人數</label><input type="number" step="1" name="health_max_billed_dependants" value="{{ current.health_max_billed_dependants }}">
+          <div class="hint">第 4 位（含）以上免收</div></div>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>勞退與其他</legend>
+      <div class="grid g4">
+        <div class="field"><label>雇主提繳率</label><input type="number" step="0.01" name="pension_employer_rate" value="{{ current.pension_employer_rate }}"></div>
+        <div class="field"><label>補充保費費率</label><input type="number" step="0.0001" name="supplement_rate" value="{{ current.supplement_rate }}"></div>
+        <div class="field"><label>免稅加班時數／月</label><input type="number" step="1" name="tax_free_ot_hours" value="{{ current.tax_free_ot_hours }}"></div>
+      </div>
+      <div class="field"><label>備註</label><input type="text" name="note" value="{{ current.note or '' }}"></div>
+    </fieldset>
+    <button class="btn primary">儲存費率</button>
+  </form>
+</div>
+
+<div class="card">
+  <h3>級距表</h3>
+  <div class="actions">
+    {% for k, label in kinds %}
+      <a class="btn {{ 'primary' if kind == k }}" href="/settings/rates?year={{ current.year }}&kind={{ k }}">{{ label }}</a>
+    {% endfor %}
+  </div>
+
+  <div class="grid g2">
+    <div>
+      <div class="tablewrap" style="max-height:460px; overflow-y:auto">
+      <table class="compact">
+        <thead><tr><th>級別</th><th class="num">月薪資下限</th><th class="num">月投保金額</th></tr></thead>
+        <tbody>
+        {% for b in brackets %}
+          <tr><td>{{ b.grade }}</td><td class="num">{{ b.min_salary | money0 }}</td>
+            <td class="num"><strong>{{ b.amount | money0 }}</strong></td></tr>
+        {% else %}
+          <tr><td colspan="3" class="muted">這張級距表還沒有資料。</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      </div>
+      <p class="hint">查表方式：取「月薪資下限 ≦ 約定薪資合計」的最後一級。共 {{ brackets | length }} 級。</p>
+    </div>
+
+    <div>
+      <h4>整批更新這張級距表</h4>
+      <form method="post" action="/settings/brackets/{{ current.id }}/{{ kind }}">
+        <div class="field">
+          <label>每行一級，格式：<code>級別,月薪資下限,月投保金額</code></label>
+          <textarea name="data" style="min-height:300px; font-family:ui-monospace,monospace; font-size:12px"
+                    placeholder="第1級,0,29500&#10;第2級,29501,30300&#10;第3級,30301,31800"></textarea>
+          <div class="hint">可直接從公告的 Excel 複製三欄貼上（Tab 分隔也支援）。
+            送出後會取代這張表的全部內容，其他級距表不受影響。</div>
+        </div>
+        <button class="btn primary" data-confirm="會清空並取代目前這張級距表的所有級別。確定？">取代整張表</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

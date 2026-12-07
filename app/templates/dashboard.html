@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>總覽</h1>
+<p class="sub">{{ company.name if company }}　·　{{ today().strftime('%Y-%m-%d') }}（民國 {{ today().year - 1911 }} 年）</p>
+
+<div class="grid g4">
+  <div class="stat"><div class="k">在職人數</div><div class="v">{{ counts.active }}</div>
+    <div class="n">正職 {{ counts.fulltime }} · 計時 {{ counts.parttime }}</div></div>
+  <div class="stat"><div class="k">離職存查</div><div class="v">{{ counts.left }}</div>
+    <div class="n">依勞基法保存五年</div></div>
+  {% if summary %}
+  <div class="stat"><div class="k">{{ period.label }} 應發薪資</div>
+    <div class="v">{{ summary.gross | money0 }}</div>
+    <div class="n">{{ summary.count }} 人，實際轉帳 {{ summary.transfer | money0 }}</div></div>
+  <div class="stat"><div class="k">{{ period.label }} 公司負擔</div>
+    <div class="v">{{ summary.employer | money0 }}</div>
+    <div class="n">勞保＋健保＋勞退提繳</div></div>
+  {% else %}
+  <div class="stat"><div class="k">最近月結</div>
+    <div class="v">{{ period.label if period else '尚未建立' }}</div>
+    <div class="n">{{ '尚未試算薪資' if period else '請先建立薪資期間' }}</div></div>
+  <div class="stat"><div class="k">下一步</div><div class="v" style="font-size:17px">建立月結</div>
+    <div class="n"><a href="/periods">前往月結與薪資</a></div></div>
+  {% endif %}
+</div>
+
+<h2>每月作業流程</h2>
+<div class="steps">
+  <div class="step"><div class="n">1</div><div class="t">建立當月期間</div>
+    <div class="d">輸入營業額與差評數</div></div>
+  <div class="step"><div class="n">2</div><div class="t">匯入 POS 打卡</div>
+    <div class="d">上傳 CSV，系統自動核算加班費</div></div>
+  <div class="step"><div class="n">3</div><div class="t">補請假與加減項</div>
+    <div class="d">請假、里程、三節禮金、代扣</div></div>
+  <div class="step"><div class="n">4</div><div class="t">試算薪資清冊</div>
+    <div class="d">勞健保勞退自動帶入</div></div>
+  <div class="step"><div class="n">5</div><div class="t">列印與匯出</div>
+    <div class="d">薪資單、轉帳表、給會計師</div></div>
+</div>
+
+<div class="grid g2">
+  <div class="card">
+    <h3>待辦提醒</h3>
+    {% if todos %}
+      <table class="compact">
+        <tbody>
+        {% for t in todos %}
+          <tr>
+            <td style="width:60px"><span class="tag {{ 'err' if t.kind == 'warn' else '' }}">{{ '待處理' if t.kind == 'warn' else '建議' }}</span></td>
+            <td class="wrapcell">{{ t.text }}</td>
+            <td style="width:60px"><a class="btn sm" href="{{ t.url }}">處理</a></td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="muted">目前沒有待辦事項。</p>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h3>薪資期間</h3>
+    {% if periods %}
+    <table class="compact">
+      <thead><tr><th>期間</th><th class="num">營業額</th><th>狀態</th><th></th></tr></thead>
+      <tbody>
+      {% for q in periods[:8] %}
+        <tr>
+          <td>{{ q.label }}</td>
+          <td class="num">{{ q.revenue | money }}</td>
+          <td>{% if q.locked %}<span class="tag ok">已鎖定</span>{% else %}<span class="tag">作業中</span>{% endif %}</td>
+          <td><a class="btn sm" href="/periods/{{ q.id }}">開啟</a></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+      <p class="muted">還沒有任何薪資期間。</p>
+      <a class="btn primary" href="/periods">建立第一個月結</a>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

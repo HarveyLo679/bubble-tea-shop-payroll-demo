@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>{{ p.label }} 里程與加減項</h1>
+
+<div class="card">
+  <h3>里程津貼</h3>
+  <form method="post" action="/periods/{{ p.id }}/extras/mileage">
+    <div class="field" style="max-width:180px"><label>每公里補助</label>
+      <input type="number" name="rate" step="0.1"
+             value="{{ mileage_rate }}" {{ 'disabled' if p.locked }}></div>
+    <p class="hint">
+      {%- if mileage.values() | list -%}
+        這是本月已登錄的單價。改了以後按「儲存里程」，整個月會一起換算。
+      {%- else -%}
+        預設值來自「設定 → 出勤與遲到政策」的里程津貼每公里。
+      {%- endif -%}
+    </p>
+    <div class="tablewrap">
+    <table class="compact">
+      <thead><tr><th>員工</th><th class="num">里程數（公里）</th><th class="num">目前金額</th></tr></thead>
+      <tbody>
+      {% for e in people %}
+        {% set m = mileage.get(e.id) %}
+        <tr>
+          <td>{{ e.code }}　{{ e.name }}</td>
+          <td class="num"><input type="number" name="km_{{ e.id }}" step="0.1"
+                 value="{{ m.km if m else '' }}" style="width:110px" {{ 'disabled' if p.locked }}></td>
+          <td class="num">{{ m.amount | money if m else '-' }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    <div class="actions"><button class="btn primary" {{ 'disabled' if p.locked }}>儲存里程</button></div>
+  </form>
+</div>
+
+<div class="card">
+  <h3>手動加減項</h3>
+  <form method="post" action="/periods/{{ p.id }}/extras/adjustment" class="inline">
+    <div class="field" style="width:190px"><label>員工 *</label>
+      <select name="employee_id" required><option value="">請選擇</option>
+        {% for e in people %}<option value="{{ e.id }}">{{ e.code }} {{ e.name }}</option>{% endfor %}</select></div>
+    <div class="field" style="width:190px"><label>項目 *</label>
+      <select name="kind" required>
+        {% for k, d in kinds %}<option value="{{ k }}">{{ k }}</option>{% endfor %}</select></div>
+    <div class="field" style="width:140px"><label>金額 *</label>
+      <input type="number" name="amount" step="1" required>
+      <div class="hint">減項填正數即可，系統自動轉負</div></div>
+    <div class="field" style="width:230px"><label>備註</label><input type="text" name="note"></div>
+    <button class="btn primary" {{ 'disabled' if p.locked }}>新增</button>
+  </form>
+
+  <table class="compact" style="margin-top:8px">
+    <thead><tr><th>項目</th><th>說明</th></tr></thead>
+    <tbody>{% for k, d in kinds %}<tr><td>{{ k }}</td><td class="muted wrapcell">{{ d }}</td></tr>{% endfor %}</tbody>
+  </table>
+</div>
+
+<div class="tablewrap">
+<table class="compact">
+  <thead><tr><th>員工</th><th>項目</th><th class="num">金額</th><th>備註</th><th></th></tr></thead>
+  <tbody>
+  {% for a, e in adjustments %}
+    <tr>
+      <td>{{ e.name }}</td><td>{{ a.kind }}</td>
+      <td class="num {{ 'neg' if a.amount < 0 }}">{{ a.amount | money }}</td>
+      <td class="wrapcell muted">{{ a.note or '' }}</td>
+      <td><form method="post" action="/periods/{{ p.id }}/extras/adjustment/{{ a.id }}/delete" style="display:inline">
+        <button class="btn sm danger" {{ 'disabled' if p.locked }} data-confirm="確定刪除？">刪除</button></form></td>
+    </tr>
+  {% else %}
+    <tr><td colspan="5" class="muted">本月沒有加減項。</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

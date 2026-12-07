@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>出勤與遲到政策</h1>
+<p class="sub">這些是店裡自己訂的規則，不是法定費率，所以和「級距與費率」分開。</p>
+
+<form method="post" action="/settings/policy">
+  <div class="card">
+    <table class="compact">
+      <thead><tr><th style="width:220px">項目</th><th style="width:130px">設定值</th><th>說明</th></tr></thead>
+      <tbody>
+      {% for row in rows %}
+        <tr>
+          <td><strong>{{ row.label }}</strong></td>
+          <td><input type="number" step="1" name="p_{{ row.key }}" value="{{ row.value | round(0) | int }}" style="width:110px"></td>
+          <td class="wrapcell muted">{{ row.note or '' }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <div class="actions"><button class="btn primary">儲存</button></div>
+  </div>
+</form>
+
+<div class="note">
+  <strong>遲到怎麼算</strong><br>
+  1. 有排班 → 遲到分鐘 ＝ 實際打卡 − 班表開始。沒排班 → 打卡取整到最近的整點／半點當班表開始。<br>
+  2. 當月所有遲到分鐘加總，扣掉寬限分鐘，剩下的才扣薪：<code>扣薪 ＝ 剩餘分鐘 × 時薪 ÷ 60</code><br>
+  3. 遲到<strong>不會少算當天時數</strong>（計薪一律從班表開始起算），
+     正職和計時的扣薪規則完全一樣。<br>
+  4. 超過門檻時，<strong>正職</strong>的<strong>全勤津貼不發</strong>
+     —— 由上面「遲到影響全勤津貼（僅正職）」控制。
+     計時人員不適用：他們的薪水照時數算，遲到那幾分鐘已經扣過一次了。
+</div>
+{% endblock %}

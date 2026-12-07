@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>月結與薪資</h1>
+<p class="sub">每個月建立一個期間，所有出勤、請假、獎金、薪資都掛在它底下。</p>
+
+<div class="card">
+  <h3>新增薪資期間</h3>
+  <form method="post" action="/periods/new" class="inline">
+    <div class="field" style="width:120px"><label>年（西元）</label>
+      <input type="number" name="year" value="{{ default_year }}" required></div>
+    <div class="field" style="width:110px"><label>月</label>
+      <select name="month">
+        {% for m in range(1, 13) %}<option value="{{ m }}" {{ 'selected' if m == default_month }}>{{ m }} 月</option>{% endfor %}
+      </select></div>
+    <button class="btn primary">建立</button>
+  </form>
+  {% if rates %}
+  <p class="hint">目前已建立的年度費率：{% for r in rates %}民國 {{ r.year }} 年{{ '、' if not loop.last }}{% endfor %}。
+    系統會依期間年份自動對應。</p>
+  {% endif %}
+</div>
+
+<div class="tablewrap">
+<table>
+  <thead><tr><th>期間</th><th class="num">營業額</th><th class="num">差評</th>
+    <th class="num">打卡筆數</th><th class="num">出勤日數</th><th>狀態</th><th></th></tr></thead>
+  <tbody>
+  {% for q in rows %}
+    <tr>
+      <td><a href="/periods/{{ q.id }}"><strong>{{ q.label }}</strong></a></td>
+      <td class="num">{{ q.revenue | money }}</td>
+      <td class="num">{{ q.bad_reviews or '—' }}</td>
+      <td class="num">{{ stats[q.id].punches or '—' }}</td>
+      <td class="num">{{ stats[q.id].days or '—' }}</td>
+      <td>{% if q.locked %}<span class="tag ok">已鎖定</span>{% else %}<span class="tag">作業中</span>{% endif %}</td>
+      <td>
+        <a class="btn sm" href="/periods/{{ q.id }}">開啟</a>
+        <a class="btn sm" href="/periods/{{ q.id }}/payroll">薪資清冊</a>
+      </td>
+    </tr>
+  {% else %}
+    <tr><td colspan="7" class="muted">還沒有任何薪資期間。</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

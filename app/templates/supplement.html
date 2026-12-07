@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>{{ p.label }} 二代健保補充保費</h1>
+<p class="sub">當月給付薪資總額超過健保投保金額的部分，由公司於給付時扣繳並申報。</p>
+
+<div class="grid g4">
+  <div class="stat"><div class="k">本期應繳</div><div class="v">{{ rec.payable | money0 }}</div></div>
+  <div class="stat"><div class="k">已繳</div><div class="v">{{ rec.paid | money0 }}</div></div>
+  <div class="stat"><div class="k">差額</div>
+    <div class="v {{ 'neg' if rec.outstanding > 0 }}">{{ rec.outstanding | money0 }}</div>
+    <div class="n">{{ '尚未繳清' if rec.outstanding > 0 else '已繳清' }}</div></div>
+  <div class="stat"><div class="k">繳款期限</div><div class="v" style="font-size:19px">{{ rec.due_date | ymd }}</div>
+    <div class="n">給付日 {{ rec.pay_date | ymd }}</div></div>
+</div>
+
+<div class="card" style="margin-top:18px">
+  <h3>繳款紀錄</h3>
+  <form method="post" action="/periods/{{ p.id }}/supplement" class="inline">
+    <div class="field" style="width:150px"><label>實際已繳金額</label>
+      <input type="number" name="paid" step="1" value="{{ rec.paid | round(0) | int }}"></div>
+    <div class="field" style="width:170px"><label>繳款日期</label>
+      <input type="date" name="paid_date" value="{{ rec.paid_date | ymd }}"></div>
+    <div class="field" style="width:280px"><label>備註</label>
+      <input type="text" name="note" value="{{ rec.note or '' }}"></div>
+    <button class="btn primary">儲存</button>
+  </form>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0">每人實際扣繳金額</h3>
+  <p class="hint" style="margin-bottom:12px">
+    <b>「預估」只是參考，實際要扣多少以健保署核定為準</b> —— 高額獎金、兼職所得、
+    執行業務收入、股利、利息、租金這些系統看不到，算不出來。
+    所以<b>每個人都有一格可以自己填</b>，直接輸入正數即可（系統會存成代扣）。<br>
+    填 0 或留空表示這個人不用扣。存檔後回<a href="/periods/{{ p.id }}/payroll">薪資清冊</a>按
+    「<b>重新試算</b>」才會反映到實發金額與轉帳表。
+  </p>
+  <form method="post" action="/periods/{{ p.id }}/supplement/fees">
+  <div class="tablewrap">
+  <table class="compact">
+    <thead><tr><th class="frz">員工</th><th>類別</th>
+      <th class="num">應稅薪資</th><th class="num">健保投保金額</th>
+      <th class="num">超出部分</th><th class="num">系統預估</th>
+      <th class="num">實際扣繳</th></tr></thead>
+    <tbody>
+    {% for l, e in lines %}
+      <tr>
+        <td class="frz">{{ e.code }}　{{ e.name }}</td>
+        <td><span class="tag {{ 'ft' if l.employment_type == '正職' else 'pt' }}">{{ l.employment_type }}</span></td>
+        <td class="num">{{ l.taxable_salary | money }}</td>
+        <td class="num">{{ l.supplement_base | money }}</td>
+        <td class="num">{{ (l.taxable_salary - l.supplement_base) | money }}</td>
+        <td class="num muted">{{ l.supplement_estimate | money }}</td>
+        <td class="num"><input type="number" name="fee_{{ e.id }}" min="0" step="1"
+              style="width:92px" value="{{ withheld.get(e.id) | round(0) | int if withheld.get(e.id) else '' }}"
+              data-estimate="{{ l.supplement_estimate | round(0) | int }}"
+              {{ 'disabled' if p.locked }}></td>
+      </tr>
+    {% else %}
+      <tr><td colspan="7" class="muted">尚未試算薪資清冊，請先回清冊按「重新試算」。</td></tr>
+    {% endfor %}
+      <tr class="total">
+        <td class="frz">合計</td><td></td><td></td><td></td><td></td>
+        <td class="num">{{ rec.payable | money }}</td>
+        <td class="num">{{ withheld_total | money }}</td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+  <div class="actions">
+    <button class="btn primary" {{ 'disabled' if p.locked }}>儲存每人金額</button>
+    <button type="button" class="btn" id="fill-estimate" {{ 'disabled' if p.locked }}
+            >把系統預估值帶入</button>
+    <span class="hint" style="margin:0">帶入之後還是要按「儲存每人金額」才會存檔。</span>
+  </div>
+  </form>
+</div>
+
+<script>
+document.getElementById('fill-estimate')?.addEventListener('click', function () {
+  document.querySelectorAll('input[name^="fee_"]').forEach(function (i) {
+    var v = parseInt(i.dataset.estimate || '0', 10);
+    i.value = v > 0 ? v : '';
+  });
+});
+</script>
+{% endblock %}

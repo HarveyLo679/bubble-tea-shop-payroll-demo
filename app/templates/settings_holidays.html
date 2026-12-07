@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>假日認定</h1>
+<p class="sub">{{ year }} 年。未設定的日期系統會自動推定：週六＝休息日、週日＝例假日、其餘＝平日。
+  只有國定假日、颱風假、店休和調移的班需要在這裡登錄。</p>
+
+<div class="actions">
+  {% for y in [year - 1, year, year + 1] %}
+    <a class="btn {{ 'primary' if y == year }}" href="/settings/holidays?year={{ y }}">{{ y }} 年</a>
+  {% endfor %}
+</div>
+
+<div class="card">
+  <h3>批次登錄</h3>
+  <form method="post" action="/settings/holidays">
+    <input type="hidden" name="year" value="{{ year }}">
+    <div class="field">
+      <label>每行一天，格式：<code>YYYY-MM-DD,日別,名稱</code></label>
+      <textarea name="bulk" style="min-height:170px; font-family:ui-monospace,monospace; font-size:12px"
+        placeholder="{{ year }}-01-01,國定假日,元旦&#10;{{ year }}-02-28,國定假日,和平紀念日&#10;{{ year }}-07-11,颱風假,停止上班&#10;{{ year }}-10-10,國定假日,國慶日"></textarea>
+      <div class="hint">日別可填：{{ types | join('、') }}。同一天重複登錄會覆蓋。</div>
+    </div>
+    <button class="btn primary">儲存</button>
+  </form>
+</div>
+
+<div class="tablewrap">
+<table class="compact">
+  <thead><tr><th>日期</th><th>星期</th><th>日別</th><th>名稱</th><th></th></tr></thead>
+  <tbody>
+  {% for h in rows %}
+    <tr>
+      <td>{{ h.date | ymd }}</td>
+      <td>{{ '一二三四五六日'[h.date.weekday()] }}</td>
+      <td><span class="tag">{{ h.day_type }}</span></td>
+      <td>{{ h.name or '' }}</td>
+      <td><form method="post" action="/settings/holidays/{{ h.id }}/delete" style="display:inline">
+        <button class="btn sm danger" data-confirm="確定刪除？">刪除</button></form></td>
+    </tr>
+  {% else %}
+    <tr><td colspan="5" class="muted">{{ year }} 年還沒有登錄任何特別日期。</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

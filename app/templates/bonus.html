@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>{{ p.label }} 獎金試算</h1>
+<p class="sub">營業額 {{ result.revenue | money0 }} 元　·　負評 {{ result.bad_reviews }} 則　·　達標獎金除數 {{ p.target_divisor }}</p>
+
+{% for n in result.notes %}<div class="flash warn">{{ n }}</div>{% endfor %}
+
+<div class="grid g4">
+  <div class="stat"><div class="k">零差評獎金池</div><div class="v">{{ result.zero_review_pool | money0 }}</div>
+    <div class="n">依營業額級距</div></div>
+  <div class="stat"><div class="k">正職分配（均分）</div><div class="v">{{ result.pool_fulltime | money0 }}</div></div>
+  <div class="stat"><div class="k">計時分配（依時數）</div><div class="v">{{ result.pool_parttime | money0 }}</div></div>
+  <div class="stat"><div class="k">店長分配</div><div class="v">{{ result.pool_manager | money0 }}</div></div>
+</div>
+
+<div class="tablewrap" style="margin-top:18px">
+<table>
+  <thead><tr><th>員工</th><th>類別</th><th>職稱</th><th class="num">在職天數</th>
+    <th class="num" title="零差評的分配基數：正常班 ＋ 加班">到班時數</th><th class="num">店長獎金</th><th class="num">達標獎金</th>
+    <th class="num">零差評獎金</th><th class="num">合計</th><th>備註</th></tr></thead>
+  <tbody>
+  {% for l in result.lines %}
+    <tr>
+      <td>{{ l.name }}</td>
+      <td><span class="tag {{ 'ft' if l.employment_type == '正職' else 'pt' }}">{{ l.employment_type }}</span></td>
+      <td>{{ l.title or '' }}</td>
+      <td class="num">{{ l.worked_days }}</td>
+      <td class="num" title="正常班 {{ l.normal_hours }}　加班 {{ l.ot_hours }}">
+        {{ l.paid_hours }}{% if l.ot_hours %}<br><small class="muted">含加班 {{ l.ot_hours }}</small>{% endif %}</td>
+      <td class="num">{{ l.manager | money }}</td>
+      <td class="num">{{ l.target | money }}</td>
+      <td class="num">{{ l.zero_review | money }}</td>
+      <td class="num"><strong>{{ l.total | money }}</strong></td>
+      <td class="muted">{{ l.reasons | join('、') }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="10" class="muted">本月沒有在職員工。</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="hint">獎金規則（營業額級距、分配比例）可在
+  <a href="/settings/bonus">設定 → 獎金規則</a> 調整。試算結果會在「重新試算薪資清冊」時寫入薪資。</p>
+{% endblock %}

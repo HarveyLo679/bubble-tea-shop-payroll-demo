@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>{{ p.label }} 請假登錄</h1>
+<p class="sub">扣薪依假別的「給薪比例」自動計算：全薪不扣、半薪扣一半、無薪全扣。
+  假別是否影響全勤，可在下方逐筆覆寫。</p>
+
+<div class="card">
+  <h3>新增請假</h3>
+  <form method="post" action="/periods/{{ p.id }}/leaves/add" class="inline">
+    <div class="field" style="width:190px"><label>員工 *</label>
+      <select name="employee_id" required>
+        <option value="">請選擇</option>
+        {% for e in people %}<option value="{{ e.id }}">{{ e.code }} {{ e.name }}</option>{% endfor %}
+      </select></div>
+    <div class="field" style="width:170px"><label>假別 *</label>
+      <select name="leave_type_id" required>
+        <option value="">請選擇</option>
+        {% for t in types %}<option value="{{ t.id }}">{{ t.code }}（{{ t.pay_label or '全薪' }}／{{ '不扣全勤' if t.keeps_attendance_bonus else '扣全勤' }}）</option>{% endfor %}
+      </select></div>
+    <div class="field" style="width:160px"><label>請假日期 *</label>
+      <input type="date" name="leave_date" required
+             min="{{ p.year }}-{{ '%02d' % p.month }}-01"></div>
+    <div class="field" style="width:120px"><label>起</label><input type="time" name="start_time" value="09:00"></div>
+    <div class="field" style="width:120px"><label>迄</label><input type="time" name="end_time" value="17:30"></div>
+    <div class="field" style="width:90px"><label>休息(分)</label><input type="number" name="break_minutes" value="30"></div>
+    <div class="field" style="width:110px"><label>&nbsp;</label>
+      <div class="checkrow"><input type="checkbox" id="fd" name="full_day" value="1"><label for="fd">請整天</label></div></div>
+    <div class="field" style="width:150px"><label>備註</label><input type="text" name="note"></div>
+    <button class="btn primary" {{ 'disabled' if p.locked }}>新增</button>
+  </form>
+</div>
+
+<div class="tablewrap">
+<table class="compact">
+  <thead><tr><th>日期</th><th>員工</th><th>假別</th><th>給薪</th><th>全勤</th>
+    <th>起訖</th><th class="num">分鐘</th><th class="num">扣薪</th><th>備註</th><th></th></tr></thead>
+  <tbody>
+  {% for rec, e, t in rows %}
+    <tr>
+      <td>{{ rec.leave_date | md }}</td>
+      <td>{{ e.name }}</td>
+      <td>{{ t.code }}</td>
+      <td>{{ t.pay_label or '全薪' }}</td>
+      <td>{% if rec.keeps_attendance_bonus %}<span class="tag ok">不扣全勤</span>{% else %}<span class="tag err">扣全勤</span>{% endif %}</td>
+      <td class="muted">{{ '整天' if rec.full_day else (rec.start_time | hm) ~ '~' ~ (rec.end_time | hm) }}</td>
+      <td class="num">{{ rec.minutes }}</td>
+      <td class="num {{ 'neg' if rec.deduction < 0 }}">{{ rec.deduction | money }}</td>
+      <td class="wrapcell muted">{{ rec.note or '' }}</td>
+      <td><form method="post" action="/periods/{{ p.id }}/leaves/{{ rec.id }}/delete" style="display:inline">
+        <button class="btn sm danger" {{ 'disabled' if p.locked }} data-confirm="確定刪除這筆請假？">刪除</button></form></td>
+    </tr>
+  {% else %}
+    <tr><td colspan="10" class="muted">本月沒有請假紀錄。</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="hint">「扣全勤」的假只會取消當月全勤津貼。加班津貼按適用的薪資規則計算。</p>
+{% endblock %}

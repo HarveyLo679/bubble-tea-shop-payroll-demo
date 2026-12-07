@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>{{ p.label }} 幹部評分</h1>
+<p class="sub">
+  正職人員的幹部獎金 ＝ <b>{{ bonus_max | money0 }}</b> × 五項總分 ÷ {{ full_score }}。
+  每一項有自己的上限，填超過會自動調回上限。
+  <b>整列留白代表「還沒評分」</b> —— 真的要給 0 分請填 0，
+  兩者不一樣：沒評分時薪資試算會出警告提醒你回來打分。
+</p>
+
+{% if not active %}
+<div class="flash warn">這個月在幹部評分制上路（2026 年 09 月）之前，
+  填了也不會計入薪資。</div>
+{% endif %}
+
+<form method="post" action="/periods/{{ p.id }}/scores" id="score-form">
+  <div class="tablewrap">
+  <table class="compact" id="score-table">
+    <thead><tr>
+      <th>員工</th>
+      {% for f, name, cap in items %}<th class="num">{{ name }}<br><small class="muted">上限 {{ cap }}</small></th>{% endfor %}
+      <th class="num">總分</th><th class="num">獎金</th><th>備註</th>
+    </tr></thead>
+    <tbody>
+    {% for e in people %}
+      {% set sc = scores.get(e.id) %}
+      <tr data-row>
+        <td>{{ e.code }}　{{ e.name }}</td>
+        {% for f, name, cap in items %}
+        <td class="num"><input type="number" min="0" max="{{ cap }}" step="1"
+               data-score data-cap="{{ cap }}" style="width:70px"
+               name="s{{ e.id }}_{{ f }}"
+               value="{{ sc[f] if sc else '' }}" {{ 'disabled' if p.locked }}></td>
+        {% endfor %}
+        <td class="num"><b data-total>{{ sc.total if sc else '—' }}</b></td>
+        <td class="num" data-bonus>{{ (bonus_max * sc.total // full_score) | money0 if sc else '—' }}</td>
+        <td><input type="text" name="s{{ e.id }}_note" style="width:150px"
+                   value="{{ sc.note or '' if sc else '' }}" {{ 'disabled' if p.locked }}></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if not people %}<p class="hint">這個月沒有在職的正職人員。</p>{% endif %}
+  {% if not p.locked and people %}
+  <div class="actions"><button class="btn primary">儲存評分</button></div>
+  {% endif %}
+</form>
+
+<script>
+(() => {
+  const FULL = {{ full_score }}, MAX = {{ bonus_max }};
+  const table = document.getElementById('score-table');
+  if (!table) return;
+  function retotal(tr) {
+    const inputs = [...tr.querySelectorAll('[data-score]')];
+    // 整列留白就顯示「—」，不要顯示 0 分 —— 沒評分和評 0 分是兩件事
+    const any = inputs.some((i) => i.value.trim() !== '');
+    const sum = inputs.reduce((t, i) =>
+      t + Math.min(Math.max(parseInt(i.value, 10) || 0, 0), +i.dataset.cap), 0);
+    tr.querySelector('[data-total]').textContent = any ? sum : '—';
+    tr.querySelector('[data-bonus]').textContent =
+      any ? Math.floor(MAX * sum / FULL).toLocaleString() : '—';
+  }
+  table.addEventListener('input', (e) => {
+    if (e.target.matches('[data-score]')) retotal(e.target.closest('[data-row]'));
+  });
+})();
+</script>
+{% endblock %}

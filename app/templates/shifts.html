@@ -1,0 +1,177 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>{{ p.label }} 排班表</h1>
+<p class="sub">先在上面選一個班別，再到格子上點一下（可以按住拖曳連續排）。
+  排完按「儲存排班」。</p>
+
+<div class="card">
+  <div class="inline" style="justify-content:space-between;align-items:flex-start">
+    <div>
+      <h3 style="margin-top:0">① 選班別</h3>
+      <div class="palette">
+        <button type="button" class="sw sw-off on" data-shift="" data-idx="-1">
+          <b>休</b><small>清除</small></button>
+        {% for t in templates %}
+          <button type="button" class="sw sw{{ loop.index0 % 6 }}"
+                  data-shift="{{ t.name }}" data-idx="{{ loop.index0 }}">
+            <b>{{ t.name }}</b><small>{{ t.label }}</small></button>
+        {% endfor %}
+      </div>
+      <p class="hint" style="margin:8px 0 0">
+        鍵盤 <kbd>1</kbd>–<kbd>{{ templates|length }}</kbd> 可快速切換班別，<kbd>0</kbd> 是休。
+        點左邊姓名＝<b>那個人整個月</b>；點上面日期＝<b>那一天全店</b>；
+        點星期＝<b>整個月的那個星期、全店</b> —— 這三種會先跳出確認才套用。
+      </p>
+    </div>
+    <div style="text-align:right">
+      <a class="btn" href="/periods/{{ p.id }}/shifts/export">下載目前排班（Excel）</a>
+      <div class="hint" style="margin-top:6px">改完可以直接上傳回來</div>
+    </div>
+  </div>
+</div>
+
+<form method="post" action="/periods/{{ p.id }}/shifts/save" id="shift-form">
+{% set manual = by_source.get('人工', 0) %}
+{% if by_source %}
+  <p class="hint" style="margin:-6px 0 12px">
+    本月已排 {{ by_source.values() | sum }} 格：
+    {% for src, n in by_source | dictsort %}{{ src }} {{ n }} 格{{ '、' if not loop.last }}{% endfor %}。
+    {% if manual %}<b>其中 {{ manual }} 格是在這一頁點出來的</b> ——
+      排班如果莫名其妙變了，先從這些格子找起（滑鼠移到格子上看得到來源）。{% endif %}
+  </p>
+{% endif %}
+
+<div class="stickybar">
+  <span id="shift-status" class="muted">尚未變更</span>
+  <button class="btn primary" {{ 'disabled' if p.locked }}>儲存排班</button>
+  <button type="button" class="btn" id="shift-clear" {{ 'disabled' if p.locked }}>全部清空</button>
+</div>
+
+<div class="tablewrap">
+<table class="grid" id="shift-grid">
+  <thead>
+    <tr>
+      <th class="stick nameh">員工</th>
+      {% for d in days %}
+        <th class="dayh {{ 'we' if d.weekday() >= 5 }} {{ 'hol' if holidays.get(d) }}"
+            data-day="{{ d.day }}" title="{{ holidays[d].name if holidays.get(d) else '' }}">
+          {{ d.day }}</th>
+      {% endfor %}
+      <th class="stickr">時數</th>
+    </tr>
+    <tr>
+      <th class="stick nameh"><span class="muted" style="font-weight:400">共 {{ people|length }} 人</span></th>
+      {% for d in days %}
+        <th class="wdh {{ 'we' if d.weekday() >= 5 }}" data-weekday="{{ d.weekday() }}"
+            >{{ '一二三四五六日'[d.weekday()] }}</th>
+      {% endfor %}
+      <th class="stickr"></th>
+    </tr>
+  </thead>
+  <tbody>
+  {% for e in people %}
+    <tr>
+      <th class="stick namec" data-emp="{{ e.id }}">
+        <span class="nm">{{ e.name }}</span>
+        <small>{{ e.code }}{{ ' · 正職' if e.is_fulltime else ' · 計時' }}</small>
+      </th>
+      {% for d in days %}
+        {% set c = cells[e.id][d.day] %}
+        <td class="cell {{ 'we' if d.weekday() >= 5 }}">
+          <button type="button" class="pill {{ 'set sw' ~ (c.idx % 6) if c and c.idx >= 0 }}{{ 'set custom' if c and c.idx < 0 }}"
+                  data-emp="{{ e.id }}" data-day="{{ d.day }}"
+                  title="{{ (c.label ~ '　來源：' ~ c.src) if c else '未排班' }}"
+                  {{ 'disabled' if p.locked }}>{{ c.name if c else '' }}</button>
+          <input type="hidden" name="c_{{ e.id }}_{{ d.day }}" value="{{ c.value if c else '' }}">
+        </td>
+      {% endfor %}
+      <td class="stickr num total" data-emp="{{ e.id }}">{{ totals[e.id] or '' }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="{{ days|length + 2 }}" class="muted">這個月沒有在職員工。</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+</form>
+
+<div class="grid g2" style="margin-top:22px">
+  <div class="card">
+    <h3 style="margin-top:0">② 從 Excel 匯入</h3>
+    <form method="post" action="/periods/{{ p.id }}/shifts/import"
+          enctype="multipart/form-data">
+      <input type="file" name="file" accept=".xlsx,.xlsm,.csv" required>
+      <div class="actions">
+        <button class="btn primary" {{ 'disabled' if p.locked }}>上傳並匯入</button>
+      </div>
+    </form>
+    <p class="hint">
+      最簡單的做法：先按上面的「<b>下載目前排班（Excel）</b>」，在 Excel 裡填好再傳回來。<br><br>
+      格子可以填<b>班別名稱</b>（早班）或<b>時間</b>（10:00-18:30），
+      休假留空或填「休」。<br>
+      <b>兩頭班（2 段班）把兩段寫在同一格就好</b>：
+      <code>9:30-13:30　17:30-22:30</code>，中間空格幾個都沒關係。
+      兩段會各自算時數與休息，中間離店那幾個小時不計薪。<br>
+      認得下面三種格式：
+    </p>
+    <table class="compact" style="font-size:12px">
+      <tr><th>週表（店裡在用的）</th>
+        <td>一週一塊、上下堆疊，每塊各有日期表頭。<b>第一欄是流水號也沒關係</b>，
+          用姓名對人；日期橫跨兩欄、格子裡有多餘的空白或 Tab 都吃得下</td></tr>
+      <tr><th>整月網格</th><td>員工編號｜姓名｜1｜2｜3…（下載的範本就是這種）</td></tr>
+      <tr><th>逐列式</th><td>員工編號｜日期｜上班｜下班</td></tr>
+    </table>
+    <p class="hint">
+      <b>活頁簿裡每一頁都會讀</b>，所以一整年一個檔案沒問題；
+      一週跨到隔壁月份的那幾天（8/1 在七月那頁、8/31 在九月那頁）也會自動撿回來。
+      只會處理 {{ p.label }} 的日期，其他月份略過；
+      檔案裡沒出現的日期不會被清掉。<br>
+      表頭的日期後面加註記沒關係（<code>8月13日(14:30萬安演習)</code> 也認得）。<br>
+      <b>用週表的話要對得到人</b>：那種格式第一欄是流水號不是員工編號，只能靠名字對人。
+      班表上寫暱稱（阿明哥、Alex、小芳）的話，請到「員工 → 編輯」把
+      <b>班表暱稱</b> 填上 —— 對不到的名字會列在匯入結果裡。</p>
+  </div>
+
+  <div class="card">
+    <h3 style="margin-top:0">③ 班別設定</h3>
+    <form method="post" action="/periods/{{ p.id }}/shifts/templates">
+      <table class="compact">
+        <thead><tr><th>名稱</th><th>上班</th><th>下班</th><th class="num">時數</th><th></th></tr></thead>
+        <tbody>
+        {% for t in templates %}
+          <tr>
+            <td><input type="text" name="t{{ t.id }}_name" value="{{ t.name }}" style="width:80px"></td>
+            <td><input type="time" name="t{{ t.id }}_start" value="{{ t.start_time | hm }}" step="900"></td>
+            <td><input type="time" name="t{{ t.id }}_end" value="{{ t.end_time | hm }}" step="900"></td>
+            <td class="num muted">{{ t.hours }}</td>
+            <td><button class="btn sm danger" name="delete" value="{{ t.id }}"
+                        data-confirm="刪除班別「{{ t.name }}」？已經排好的班不會受影響。">刪</button></td>
+          </tr>
+        {% endfor %}
+          <tr>
+            <td><input type="text" name="new_name" placeholder="新班別" style="width:80px"></td>
+            <td><input type="time" name="new_start" step="900"></td>
+            <td><input type="time" name="new_end" step="900"></td>
+            <td colspan="2" class="muted">留空＝不新增</td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="actions"><button class="btn">儲存班別</button></div>
+    </form>
+    <p class="hint">改時間不會動到已經排好的班，只影響之後排的。</p>
+  </div>
+</div>
+
+<div class="note" style="margin-top:22px">
+  <strong>沒有排班的日子怎麼算？</strong>
+  系統會把上班打卡取整到最近的整點／半點當作班別開始
+  （目前設定 {{ round_minutes }} 分鐘一格）。
+  例如 09:50 打卡 → 10:00 的班；10:01 打卡 → 10:00 的班、遲到 1 分鐘。<br>
+  但推定有極限：10:16 打卡會被推定成 10:30 的班，看起來沒遲到。
+  要準確抓遲到，就把班表排進來。
+</div>
+
+<div class="actions" style="margin-top:16px">
+  <a class="btn" href="/periods/{{ p.id }}/attendance">出勤．加班核算表</a>
+</div>
+{% endblock %}

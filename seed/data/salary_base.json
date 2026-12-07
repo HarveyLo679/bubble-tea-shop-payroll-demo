@@ -1,0 +1,76 @@
+{
+ "pay_grades": [
+  {
+   "level": "新進",
+   "monthly": 28000,
+   "hourly": 196,
+   "note": "每工作超過4小時，休息30分鐘，正職每周工時8*5=40小時"
+  },
+  {
+   "level": "會做飲料",
+   "monthly": 28500,
+   "hourly": 206,
+   "note": "會做飲料定義:筆試與實作通過"
+  }
+ ],
+ "allowances": {
+  "full_attendance": {
+   "monthly": 1500,
+   "hourly": 0
+  },
+  "overtime_allowance": {
+   "monthly": 1500,
+   "hourly": 0,
+   "note": "正職每月排休8天，其餘用加班津貼COVER;特休不包含在8天休假裡面;排班最多7休1"
+  },
+  "festival_gift": {
+   "monthly": 2000,
+   "note": "過年/端午/中秋"
+  },
+  "mileage_per_km": 2
+ },
+ "deductions": [
+  {
+   "name": "請假扣薪",
+   "amount": null,
+   "note": ""
+  },
+  {
+   "name": "其他代扣-制服費",
+   "amount": 1000,
+   "note": "到職日曆天未滿3個月離職 要寫進勞動契約 衣服:350元/件，帽子:300元/頂"
+  },
+  {
+   "name": "勞保費",
+   "amount": null,
+   "note": ""
+  },
+  {
+   "name": "健保費",
+   "amount": null,
+   "note": ""
+  },
+  {
+   "name": "備註:新進人員由計時任用，通過評核即可升為正職。",
+   "amount": null,
+   "note": ""
+  }
+ ],
+ "supervisor_allowance": [
+  {
+   "title": "儲備幹部",
+   "monthly": 0,
+   "hourly": 0
+  },
+  {
+   "title": "店長",
+   "monthly": 3000,
+   "hourly": 3000
+  },
+  {
+   "title": "雇主",
+   "monthly": 0,
+   "hourly": 0
+  }
+ ]
+}

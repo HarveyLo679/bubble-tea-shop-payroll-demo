@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>備份資料</h1>
+<p class="sub">所有資料都存在這台電腦，沒有雲端副本。建議每次月結完成後備份一次。</p>
+
+<div class="card">
+  <form method="post" action="/settings/backup">
+    <button class="btn primary">立即備份</button>
+  </form>
+  <p class="hint">備份檔位置：<code>{{ folder }}</code><br>
+    要還原時，把備份檔改名為 <code>erp.db</code> 覆蓋回 <code>data/</code> 資料夾即可（請先關閉系統）。</p>
+</div>
+
+<div class="tablewrap">
+<table class="compact">
+  <thead><tr><th>備份檔</th><th class="num">大小</th><th>時間</th></tr></thead>
+  <tbody>
+  {% for name, size, mtime in files %}
+    <tr><td>{{ name }}</td><td class="num">{{ (size / 1024) | round(0) | int }} KB</td>
+      <td>{{ mtime.strftime('%Y-%m-%d %H:%M') }}</td></tr>
+  {% else %}
+    <tr><td colspan="3" class="muted">還沒有備份。</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+
+<div class="note warn">
+  <strong>個資保護提醒</strong><br>
+  這個系統存有員工的身分證字號、住址與薪資帳號。備份檔請放在有密碼保護的電腦或加密隨身碟，
+  不要放到共用資料夾或未加密的雲端硬碟。
+</div>
+{% endblock %}

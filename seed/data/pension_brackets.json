@@ -1,0 +1,312 @@
+[
+ {
+  "grade": 1,
+  "amount": 1500,
+  "min": 0
+ },
+ {
+  "grade": 2,
+  "amount": 3000,
+  "min": 1501
+ },
+ {
+  "grade": 3,
+  "amount": 4500,
+  "min": 3001
+ },
+ {
+  "grade": 4,
+  "amount": 6000,
+  "min": 4501
+ },
+ {
+  "grade": 5,
+  "amount": 7500,
+  "min": 6001
+ },
+ {
+  "grade": 6,
+  "amount": 8700,
+  "min": 7501
+ },
+ {
+  "grade": 7,
+  "amount": 9900,
+  "min": 8701
+ },
+ {
+  "grade": 8,
+  "amount": 11100,
+  "min": 9901
+ },
+ {
+  "grade": 9,
+  "amount": 12540,
+  "min": 11101
+ },
+ {
+  "grade": 10,
+  "amount": 13500,
+  "min": 12541
+ },
+ {
+  "grade": 11,
+  "amount": 15840,
+  "min": 13501
+ },
+ {
+  "grade": 12,
+  "amount": 16500,
+  "min": 15841
+ },
+ {
+  "grade": 13,
+  "amount": 17280,
+  "min": 16501
+ },
+ {
+  "grade": 14,
+  "amount": 17880,
+  "min": 17281
+ },
+ {
+  "grade": 15,
+  "amount": 19047,
+  "min": 17881
+ },
+ {
+  "grade": 16,
+  "amount": 20008,
+  "min": 19048
+ },
+ {
+  "grade": 17,
+  "amount": 21009,
+  "min": 20009
+ },
+ {
+  "grade": 18,
+  "amount": 22000,
+  "min": 21010
+ },
+ {
+  "grade": 19,
+  "amount": 23100,
+  "min": 22001
+ },
+ {
+  "grade": 20,
+  "amount": 24000,
+  "min": 23101
+ },
+ {
+  "grade": 21,
+  "amount": 25250,
+  "min": 24001
+ },
+ {
+  "grade": 22,
+  "amount": 26400,
+  "min": 25251
+ },
+ {
+  "grade": 23,
+  "amount": 27600,
+  "min": 26401
+ },
+ {
+  "grade": 24,
+  "amount": 28590,
+  "min": 27601
+ },
+ {
+  "grade": 25,
+  "amount": 29500,
+  "min": 28591
+ },
+ {
+  "grade": 26,
+  "amount": 30300,
+  "min": 29501
+ },
+ {
+  "grade": 27,
+  "amount": 31800,
+  "min": 30301
+ },
+ {
+  "grade": 28,
+  "amount": 33300,
+  "min": 31801
+ },
+ {
+  "grade": 29,
+  "amount": 34800,
+  "min": 33301
+ },
+ {
+  "grade": 30,
+  "amount": 36300,
+  "min": 34801
+ },
+ {
+  "grade": 31,
+  "amount": 38200,
+  "min": 36301
+ },
+ {
+  "grade": 32,
+  "amount": 40100,
+  "min": 38201
+ },
+ {
+  "grade": 33,
+  "amount": 42000,
+  "min": 40101
+ },
+ {
+  "grade": 34,
+  "amount": 43900,
+  "min": 42001
+ },
+ {
+  "grade": 35,
+  "amount": 45800,
+  "min": 43901
+ },
+ {
+  "grade": 36,
+  "amount": 48200,
+  "min": 45801
+ },
+ {
+  "grade": 37,
+  "amount": 50600,
+  "min": 48201
+ },
+ {
+  "grade": 38,
+  "amount": 53000,
+  "min": 50601
+ },
+ {
+  "grade": 39,
+  "amount": 55400,
+  "min": 53001
+ },
+ {
+  "grade": 40,
+  "amount": 57800,
+  "min": 55401
+ },
+ {
+  "grade": 41,
+  "amount": 60800,
+  "min": 57801
+ },
+ {
+  "grade": 42,
+  "amount": 63800,
+  "min": 60801
+ },
+ {
+  "grade": 43,
+  "amount": 66800,
+  "min": 63801
+ },
+ {
+  "grade": 44,
+  "amount": 69800,
+  "min": 66801
+ },
+ {
+  "grade": 45,
+  "amount": 72800,
+  "min": 69801
+ },
+ {
+  "grade": 46,
+  "amount": 76500,
+  "min": 72801
+ },
+ {
+  "grade": 47,
+  "amount": 80200,
+  "min": 76501
+ },
+ {
+  "grade": 48,
+  "amount": 83900,
+  "min": 80201
+ },
+ {
+  "grade": 49,
+  "amount": 87600,
+  "min": 83901
+ },
+ {
+  "grade": 50,
+  "amount": 92100,
+  "min": 87601
+ },
+ {
+  "grade": 51,
+  "amount": 96600,
+  "min": 92101
+ },
+ {
+  "grade": 52,
+  "amount": 101100,
+  "min": 96601
+ },
+ {
+  "grade": 53,
+  "amount": 105600,
+  "min": 101101
+ },
+ {
+  "grade": 54,
+  "amount": 110100,
+  "min": 105601
+ },
+ {
+  "grade": 55,
+  "amount": 115500,
+  "min": 110101
+ },
+ {
+  "grade": 56,
+  "amount": 120900,
+  "min": 115501
+ },
+ {
+  "grade": 57,
+  "amount": 126300,
+  "min": 120901
+ },
+ {
+  "grade": 58,
+  "amount": 131700,
+  "min": 126301
+ },
+ {
+  "grade": 59,
+  "amount": 137100,
+  "min": 131701
+ },
+ {
+  "grade": 60,
+  "amount": 142500,
+  "min": 137101
+ },
+ {
+  "grade": 61,
+  "amount": 147900,
+  "min": 142501
+ },
+ {
+  "grade": 62,
+  "amount": 150000,
+  "min": 147901
+ }
+]

@@ -1,0 +1,241 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>{{ p.label }} 出勤．加班核算表</h1>
+<p class="sub">同一天多次打卡已自動合併。加班費倍率：平日前 2 小時 1.34、其後 1.67；
+  休息日 1.34／1.67／2.67；例假日 2 倍；國定假日正職 1 倍、計時 2 倍。</p>
+
+<div class="actions">
+  <form method="post" action="/periods/{{ p.id }}/attendance/rebuild" style="display:inline">
+    <button class="btn" {{ 'disabled' if p.locked }}
+            data-confirm="會依打卡紀錄重新核算。手動改過的日期，你填的刷卡、班表、日別、休息分鐘、備註都會保留，時數與加班費照樣重算。">重新核算</button>
+  </form>
+  <a class="btn" href="/periods/{{ p.id }}/export/attendance">下載 Excel</a>
+  <form method="get" class="inline" style="margin-left:auto">
+    <div class="field" style="width:200px">
+      <select name="emp" onchange="this.form.submit()">
+        <option value="">全部員工</option>
+        {% for e in people %}<option value="{{ e.id }}" {{ 'selected' if selected == e.id }}>{{ e.code }} {{ e.name }}</option>{% endfor %}
+      </select>
+    </div>
+  </form>
+</div>
+
+<h2>每人小計</h2>
+<div class="tablewrap">
+<table>
+  <thead><tr><th>員工</th><th>類別</th><th class="num">出勤天數</th>
+    <th class="num">正常班時數</th><th class="num">加班時數</th><th class="num">加班費合計</th>
+    <th class="num">遲到分鐘</th><th class="num">遲到天數</th><th></th></tr></thead>
+  <tbody>
+  {% for s in summary %}
+    <tr>
+      <td>{{ s.emp.code }}　{{ s.emp.name }}</td>
+      <td><span class="tag {{ 'ft' if s.emp.is_fulltime else 'pt' }}">{{ s.emp.employment_type }}</span></td>
+      <td class="num">{{ s.days }}</td>
+      <td class="num">{{ s.normal | round(2) }}</td>
+      <td class="num">{{ s.ot | round(2) }}</td>
+      <td class="num">{{ s.pay | money }}</td>
+      <td class="num {{ 'neg' if s.late }}">{{ s.late or '-' }}</td>
+      <td class="num">{{ s.late_days or '-' }}</td>
+      <td><a class="btn sm" href="/periods/{{ p.id }}/attendance?emp={{ s.emp.id }}">只看他</a></td>
+    </tr>
+  {% else %}
+    <tr><td colspan="9" class="muted">尚未匯入打卡資料。</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+
+<h2>每日明細</h2>
+
+{% if stale_count or break_count %}
+  <div class="flash warn noprint">
+    {% if stale_count %}
+      <b>有 {{ stale_count }} 天的數字和目前的規則算出來的不一樣。</b>
+      這張表上的休息、時數、加班費都是<b>核算當下的快照</b> ——
+      程式更新或規則調整之後不會自己變。
+      按上方「<b>重新核算</b>」就會同步（你手改過的內容一樣會保留）。<br>
+    {% endif %}
+    {% if break_count %}
+      <b>有 {{ break_count }} 天的「休息」是手動填的，和系統自動算出來的不一樣。</b>
+      手動填過的那一格<b>永遠不會再重算</b>，舊規則留下的數字會一直卡在那裡。
+      那幾列的休息欄下面有「<b>自動</b>」可以交回系統計算（其他欄位不動）。
+    {% endif %}
+  </div>
+{% endif %}
+<p class="hint">要改班表時間或日別，直接在該列修改後按「存」。手動改過的列會標示 <span class="tag">手改</span>：
+  <b>你填的內容（刷卡、班表、日別、休息分鐘、備註）會保留，時數與加班費仍會照最新規則重算</b>。
+  <b>刷卡時間也可以直接改</b> —— POS 漏刷、刷錯時以你改的為準，重新匯入打卡檔不會蓋掉。
+  改了下班時間之後，只要你沒動「休息」那一格，休息分鐘會依新的在店時間自動重算。
+  要完全還原成 POS 原始資料請按「還原」。</p>
+<div class="tablewrap tallwrap">
+<table class="compact">
+  <thead><tr>
+    <th class="frz">員工</th><th class="frz2">日期</th><th>日別</th>
+    <th>刷卡起</th><th>刷卡迄</th>
+    <th>班表起</th><th>班表迄</th><th>來源</th><th class="num">遲到</th>
+    <th class="num">休息</th><th class="num">休息超時</th><th class="num">加給<br>分鐘</th>
+    <th class="num">實際</th><th class="num">正常</th><th class="num">加班</th>
+    <th class="num">加班費</th><th class="num">國定免稅</th><th>備註</th><th></th>
+  </tr></thead>
+  <tbody>
+  {% for day, e in rows %}
+    {% set split = day.punch_in2 or day.punch_out2 or day.shift_in2 or day.shift_out2 %}
+    <tr class="{{ 'has2' if split }}">
+      <form method="post" action="/periods/{{ p.id }}/attendance/{{ day.id }}">
+      <td class="frz">{{ e.name }}{% if day.manual %} <span class="tag">手改</span>{% endif %}
+        {%- if split %} <span class="tag" title="兩頭班：兩段各自算時數與休息">兩頭班</span>{% endif -%}
+        {%- if checks.get(day.id) and checks[day.id].stale %} <span class="tag warn"
+          title="這一列的數字是上次核算時算出來的，和目前規則算出來的不一樣。按上方「重新核算」就會同步。"
+          >待重算</span>{% endif -%}
+        {%- if day.id in split_pending %} <span class="tag warn"
+          title="班表或打卡其實是兩頭班，但這一列你手改過，系統保留你填的內容沒有動它，所以還是照一段算。按「還原」會用班表和打卡重建成兩段；想保留備註就按「兩頭班」自己補第二段。"
+          >班表是兩頭班</span>{% endif -%}
+        {%- if day.attendance_flag %} <span class="tag warn">{{ day.attendance_flag }}</span>{% endif -%}
+        {%- if day.consecutive_day >= 8 %} <span class="tag warn"
+          title="連續出勤第 {{ day.consecutive_day }} 天（四週變形工時下仍是普通工作日，這裡只是提醒）"
+          >連{{ day.consecutive_day }}</span>{% endif %}</td>
+      <td class="frz2">{{ day.work_date | md }}</td>
+      <td><select name="day_type" style="width:96px" {{ 'disabled' if p.locked }}>
+        {% for t in day_types %}<option value="{{ t }}" {{ 'selected' if day.day_type == t }}>{{ t }}</option>{% endfor %}
+      </select></td>
+      <td><input class="tm" type="time" name="punch_in" value="{{ day.punch_in | hm }}"
+                 title="刷卡上班，可以直接改" {{ 'disabled' if p.locked }}>
+        <input class="tm seg2" type="time" name="punch_in2" value="{{ day.punch_in2 | hm }}"
+               title="第二段刷卡上班" {{ 'disabled' if p.locked }}></td>
+      <td><input class="tm" type="time" name="punch_out" value="{{ day.punch_out | hm }}"
+                 title="刷卡下班，可以直接改" {{ 'disabled' if p.locked }}>
+        <input class="tm seg2" type="time" name="punch_out2" value="{{ day.punch_out2 | hm }}"
+               title="第二段刷卡下班" {{ 'disabled' if p.locked }}></td>
+      <td><input class="tm" type="time" name="shift_in" value="{{ day.shift_in | hm }}"
+                 {{ 'disabled' if p.locked }}>
+        <input class="tm seg2" type="time" name="shift_in2" value="{{ day.shift_in2 | hm }}"
+               title="第二段班表上班" {{ 'disabled' if p.locked }}></td>
+      <td><input class="tm" type="time" name="shift_out" value="{{ day.shift_out | hm }}"
+                 {{ 'disabled' if p.locked }}>
+        <input class="tm seg2" type="time" name="shift_out2" value="{{ day.shift_out2 | hm }}"
+               title="第二段班表下班" {{ 'disabled' if p.locked }}></td>
+      <td><span class="tag {{ 'ok' if day.shift_source == '排班表' }}">{{ day.shift_source or '推定' }}</span></td>
+      <td class="num {{ 'neg' if day.late_minutes }}">{{ day.late_minutes or '' }}</td>
+      <td class="num"><input type="number" name="break_minutes" value="{{ day.break_minutes }}"
+             style="width:62px" class="{{ 'edited' if day.break_manual }}"
+             title="{{ '這一格是手動填的，重新核算不會覆蓋它。要交回系統計算請按下面的「自動」。' if day.break_manual else '系統依規則自動計算' }}"
+             {{ 'disabled' if p.locked }}>
+        {%- if day.break_manual %}<br><button class="btn xs ghost"
+             formaction="/periods/{{ p.id }}/attendance/{{ day.id }}/break-auto"
+             formnovalidate {{ 'disabled' if p.locked }}
+             data-confirm="把這一天的休息分鐘交回系統自動計算？班表、刷卡、備註、加給都不會動。"
+             >自動{% if checks.get(day.id) and checks[day.id].break_differs %} → {{ checks[day.id].auto_break }}{% endif %}</button>{% endif -%}
+      </td>
+      <td class="num {{ 'neg' if day.break_late_minutes }}">{{ day.break_late_minutes or '' }}</td>
+      <td class="num"><input type="number" name="extra_minutes" min="0" step="1"
+             value="{{ day.extra_minutes or '' }}" style="width:62px"
+             title="收店比較晚時手動加給的分鐘數，以分鐘計薪"
+             {{ 'disabled' if p.locked }}></td>
+      <td class="num">{{ day.actual_hours | hours }}</td>
+      <td class="num">{{ day.normal_hours | hours }}</td>
+      <td class="num">{{ day.ot_hours | hours }}</td>
+      <td class="num">{{ day.ot_pay | money }}</td>
+      <td class="num">{{ day.ot_pay_holiday | money }}</td>
+      <td><input type="text" name="note" value="{{ day.note or '' }}" style="width:120px" {{ 'disabled' if p.locked }}></td>
+      <td>
+        <button class="btn sm" {{ 'disabled' if p.locked }}>存</button>
+        <button type="button" class="btn sm ghost" data-split-toggle
+                title="兩頭班：早上一段、晚上再一段。點一下多出第二段的時間欄位，再點一下清掉。"
+                {{ 'disabled' if p.locked }}>兩頭班</button>
+        {%- if day.manual or day.break_manual %}
+        <button class="btn sm ghost"
+                formaction="/periods/{{ p.id }}/attendance/{{ day.id }}/reset"
+                formnovalidate {{ 'disabled' if p.locked }}
+                data-confirm="還原成打卡原始資料？這一列的刷卡、班表會用打卡紀錄和排班表重建（兩頭班會變成兩段），你填的休息分鐘、加給分鐘會被清掉。備註會保留。"
+                title="用打卡紀錄和排班表重建這一列">還原</button>{% endif -%}
+      </td>
+      </form>
+    </tr>
+  {% else %}
+    <tr><td colspan="19" class="muted">沒有出勤資料。</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="hint">
+  沒有排班的日子，系統把上班打卡取整到最近的一格（15 分鐘）當班別開始
+  （09:40 → 09:45 的班；10:01 → 10:00 的班、遲到 1 分）。
+  要準確抓遲到請到 <a href="/periods/{{ p.id }}/shifts">排班表</a> 排班。
+</p>
+<p class="hint">
+  <b>有打休息卡</b>：照實際空檔算，<b>一次休息最多只算 30 分</b> ——
+  30 分以內無條件算成 30 分，<b>超過 30 分的部分是「休息超時」，不會再多扣一段</b>。
+  全部加總之後再無條件進位到 30 分的整數倍。<br>
+  休息 20 分扣 30；休息 <b>31 分也只扣 30</b>，另記 1 分超時；
+  一天休兩次先各自砍到 30 分再加總進位（20＋25＝45 → 扣 60）。<br>
+  <b>沒打休息卡</b>：依在店時間推算 —— 上班滿 4 小時後休息 30 分鐘
+  （是「上班 4 小時→休息」，不是「4 小時內含休息」）。
+  在店 8.5 小時＝工時 8 小時、休息一次；在店 10 小時＝工時 9 小時、休息兩次。<br>
+  照打卡算比推算準：在店 10 小時但只休息 5 分鐘的人，推算會扣 60 分，照打卡只扣 30 分。<br>
+  <b>休息超時是另一回事</b>：14:31 打休息就要 15:01 前打回來，
+  晚幾分鐘就記幾分鐘「休息超時」，和上班遲到一起累計到每月門檻。
+  所以休息 34 分鐘是扣 30 分鐘不計薪、再記 4 分鐘超時 ——
+  超時該記的照樣記，但不會為了那 4 分鐘再多扣半小時薪水。<br>
+  <b>兩頭班（2 段班）分兩段各自算</b>：9:30-13:30 下班、17:30-22:30 再回來的人，
+  中間四個小時人不在店裡，<b>不會併成「連續上了 13 小時」去推算休息</b> ——
+  那樣會扣到第二次休息，一天多扣 30 分鐘。正確的算法是每段分別判斷：
+  第一段 4 小時不到門檻不扣、第二段下午 3 點後開始也不扣，那天就是 0 分。
+  班表上把兩段寫在同一格（<code>9:30-13:30　17:30-22:30</code>）就會自動分段；
+  打卡中間空檔超過 60 分鐘也會自動分段。第二段忘打下班卡一樣用班表補。<br>
+  <b>下午 3 點（含）之後才開始上班的，整段都不扣休息</b> —— 下午到晚上沒有尖峰，
+  人員在店裡隨時可以喘口氣，不會有固定的休息時段把人換下來，所以整段都算工作時間。
+  連打了休息卡也不扣（但兩頭班那種超過 60 分鐘的空檔還是不計薪）。
+  時間可以到「設定 → 出勤與遲到政策」調整。<br>
+  <b>每分鐘計薪人員</b>：在店滿 4.5 小時扣 30 分鐘，<b>一天最多就是 30 分</b>，
+  待再久也不會扣到 60 —— 這些人是隨時在顧店，不會真的離開兩次。
+</p>
+<p class="hint">
+  <b>計薪時間以 15 分鐘為單位</b>（整點、15、30、45 分）：
+  上班一律從<b>班表開始時間</b>起算
+  （早到不多給，<b>遲到也不會少算當天時數</b>），
+  下班無條件捨去（13:05→13:00、13:20→13:15、13:35→13:30）。
+  <b>遲到只在月底罰一次</b>：整月累計超過門檻才扣，且是全額扣。
+  班表 14:00 下班但做到 15:04 → 算 15:00，那一小時照正常時薪給，
+  <b>不是加班</b>。<br>
+  <b>收店班的寬限</b>：班表結束在 <b>22:00 之後</b>的班（收店班），
+  在「班表結束前 30 分鐘」之內打下班卡，<b>一律算到班表結束時間</b> ——
+  22:30 收店的人 22:01、22:18、22:28 打卡都算做到 22:30，也不會標早退。
+  收完店各自整理完才刷卡，時間本來就零散，不該一分一分去扣。
+  待更久的人不受影響，照樣無條件捨去（22:50 → 22:45）。
+  <b>日班不適用</b>：18:30 的班 18:05 走是早退，不是收店。<br>
+  <b>加班時數欄</b>：平日是扣掉休息後超過 8 小時的部分；
+  休息日、例假日和國定假日出勤則整段列為加班時數。<br>
+  店裡採<b>四週變形工時</b>（勞基法 §30-1，餐飲業為指定行業）：
+  每 2 週內至少 2 日例假、每 4 週內例假＋休息日至少 8 日，
+  <b>沒有「每 7 日一定要休一天」這條</b> —— 所以週六、週日、
+  連續出勤第 6、7 天全部都是普通工作日，不會自動變成加班。
+  要讓某一天用休息日／例假日倍率，請到「設定 → 假日認定」指定那一天。
+  連續出勤第 8 天起會標上 <span class="tag warn">連N</span> 提醒主管留意排班，
+  但<b>不影響任何金額</b>。<br>
+  <b>颱風假／店休</b>：停班日<b>只要有打卡就照平日給薪</b>，超過 8 小時一樣算加班；
+  沒打卡的算 0 小時、不算缺勤（正職月薪不受影響）。<br>
+  <b>兩頭班的時間怎麼改</b>：有第二段的列會多出一排時間欄位，直接改就好。
+  沒有第二段的列按一下「兩頭班」就會多出來，再按一下會清掉。<br>
+  <b>標了 <span class="tag warn">班表是兩頭班</span> 的列</b>：班表或打卡其實是兩頭班，
+  但那一列你<b>手改過</b>，重新核算會保留你填的內容、不會自己長出第二段，
+  所以還停在一段。按「<b>還原</b>」會用班表和打卡重建成兩段（你在那一列填的
+  備註、休息、加給會一起清掉）；想保留就按「兩頭班」自己補第二段。<br>
+  <b>忘打卡</b>：有上班卡沒下班卡時，若當天有排班就先用班表的下班時間計算並標記；
+  沒排班就先算 0，請人工補。<b>排班未出勤</b>的日子也會列出來，請確認是請假還是缺工。
+</p>
+<p class="hint">
+  <b>每分鐘計薪人員</b>（在員工資料勾選，通常是老闆或主管這類不打休息卡的）走另一套：
+  <b>打卡幾點幾分就從幾點幾分算</b>（9:23 上班就是 9:23、15:03 下班就是 15:03），
+  不取整、<b>不算遲到早退</b>；休息改成<b>在店滿 4.5 小時扣 30 分，一天最多就是 30 分</b>。
+  加班、國定假日倍率、勞健保全部與一般人員相同。
+</p>
+<p class="hint">
+  <b>加給分鐘</b>：收店比較晚的時候，主管可以直接補時間給員工。
+  填 15 就多給 15 分鐘的薪水 —— 這一欄<b>以分鐘計薪</b>，
+  不受下班無條件捨去的半小時單位影響，就是用來補回被捨去的那幾分鐘
+  （22:30 該收店、忙到 22:45 → 填 15）。<br>
+  加給的分鐘會併進當天的上班時數，所以<b>加完超過 8 小時的部分一樣算加班</b>。
+  只能填 0 以上；重新核算不會把主管填的值洗掉，按「還原」才會清除。
+</p>
+{% endblock %}

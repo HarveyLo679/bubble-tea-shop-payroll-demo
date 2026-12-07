@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="actions noprint">
+  <h1 style="margin-right:auto">{{ p.label }} 薪資轉帳表</h1>
+  <a class="btn" href="/periods/{{ p.id }}/export/transfer">下載 Excel</a>
+  <button class="btn primary" onclick="window.print()">列印</button>
+</div>
+<p class="sub">{{ company.name if company }}　·　共 {{ lines | length }} 人</p>
+
+{% if missing %}
+<div class="flash warn">以下人員未填薪資帳號，無法轉帳：{{ missing | join('、') }}</div>
+{% endif %}
+
+<div class="tablewrap">
+<table>
+  <thead><tr><th style="width:60px">序</th><th>員工姓名</th><th>薪資帳號</th>
+    <th class="num">轉帳金額</th><th>備註</th></tr></thead>
+  <tbody>
+  {% for l, e in lines %}
+    <tr>
+      <td>{{ loop.index }}</td>
+      <td>{{ e.name }}</td>
+      <td>{{ e.bank_account or '（未填）' }}</td>
+      <td class="num"><strong>{{ l.transfer_amount | money0 }}</strong></td>
+      <td class="muted">{{ '缺薪資帳號' if not e.bank_account else '' }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="5" class="muted">沒有需要轉帳的人員。</td></tr>
+  {% endfor %}
+    <tr class="total"><td></td><td>合計</td><td></td><td class="num">{{ total | money0 }}</td><td></td></tr>
+  </tbody>
+</table>
+</div>
+{% endblock %}

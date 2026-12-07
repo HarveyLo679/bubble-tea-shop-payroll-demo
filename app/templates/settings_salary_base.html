@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>薪資基礎</h1>
+<p class="sub">新增員工時會用這裡的數字當預設值提示；改這裡不會動到已存在的員工。</p>
+<form method="post" action="/settings/salary-base">
+  {% for cat, rows in grouped.items() %}
+  <div class="card">
+    <h3>{{ labels.get(cat, cat) }}</h3>
+    <div class="tablewrap">
+    <table class="compact">
+      <thead><tr><th>項目</th><th class="num">月薪（正職）</th><th class="num">時薪（計時）</th><th>說明</th></tr></thead>
+      <tbody>
+      {% for r in rows %}
+        <tr>
+          <td><strong>{{ r.key }}</strong></td>
+          <td class="num"><input type="number" name="s{{ r.id }}_monthly" value="{{ r.monthly | round(0) | int }}" style="width:110px"></td>
+          <td class="num"><input type="number" name="s{{ r.id }}_hourly" value="{{ r.hourly | round(0) | int }}" style="width:110px"></td>
+          <td><input type="text" name="s{{ r.id }}_note" value="{{ r.note or '' }}" style="width:100%"></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </div>
+  {% endfor %}
+  <div class="actions"><button class="btn primary">儲存</button></div>
+</form>
+{% endblock %}

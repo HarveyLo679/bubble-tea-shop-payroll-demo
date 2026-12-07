@@ -1,0 +1,213 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>{{ emp.name }}
+  <span class="tag {{ 'ft' if emp.is_fulltime else 'pt' }}">{{ emp.employment_type }}</span>
+  {% if emp.title %}<span class="tag">{{ emp.title }}</span>{% endif %}
+  {% if not emp.active %}<span class="tag off">離職</span>{% endif %}
+  {% if emp.per_minute_pay %}<span class="tag ok"
+    title="打卡幾點幾分就從幾點幾分計薪，不取整、不算遲到早退">每分鐘計薪</span>{% endif %}
+  {% if emp.mild_disability %}<span class="tag ok"
+    title="自付的勞保、就保、健保由政府補助 1/4；公司負擔不變">輕度身心障礙</span>{% endif %}
+</h1>
+<p class="sub">員工編號 {{ emp.code }}　·　到職 {{ emp.hired_on | ymd or '—' }}
+  {% if emp.resigned_on %}　·　離職 {{ emp.resigned_on | ymd }}{% endif %}</p>
+
+<div class="actions">
+  <a class="btn primary" href="/employees/{{ emp.id }}/edit">編輯資料</a>
+  <a class="btn" href="/employees">回名冊</a>
+</div>
+
+<div class="grid g2">
+  <div class="card">
+    <h3>薪資基礎</h3>
+    <table class="compact">
+      <tbody>
+        {% if emp.is_fulltime %}
+        <tr><th>底薪（月）</th><td class="num">{{ emp.base_monthly | money0 }}</td></tr>
+        {% else %}
+        <tr><th>時薪</th><td class="num">{{ emp.hourly_rate | money0 }}</td></tr>
+        <tr><th>每日時數 × 每周天數</th><td class="num">{{ emp.hours_per_day | hours }} × {{ emp.days_per_week | hours }}</td></tr>
+        {% endif %}
+        <tr><th>全勤津貼</th><td class="num">{{ emp.attendance_allowance | money }}</td></tr>
+        <tr><th>加班津貼</th><td class="num">{{ emp.overtime_allowance | money }}</td></tr>
+        <tr><th>主管加給</th><td class="num">{{ emp.supervisor_allowance | money }}</td></tr>
+        <tr class="total"><th>約定薪資合計</th><td class="num">{{ emp.agreed_salary | money0 }}</td></tr>
+        <tr><th>日薪 / 時薪（加班費基準）</th>
+            <td class="num">{{ emp.daily_wage | round(2) }} / {{ emp.effective_hourly | round(2) }}</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  {% if preview %}
+  <div class="card">
+    <h3 style="display:flex; align-items:center; gap:8px; flex-wrap:wrap">
+      保費試算
+      {% if preview.periods %}
+        <form method="get" style="display:inline">
+          <select name="month" onchange="this.form.submit()"
+                  style="width:auto; padding:3px 8px; font-size:13px">
+            {% for pp in preview.periods %}
+              <option value="{{ pp.year }}-{{ '%02d' % pp.month }}"
+                {{ 'selected' if preview.selected == '%d-%02d' % (pp.year, pp.month) }}>
+                {{ pp.year }}年{{ '%02d' % pp.month }}月</option>
+            {% endfor %}
+          </select>
+        </form>
+      {% else %}<span>{{ preview.month_label }}</span>{% endif %}
+      <span class="muted" style="font-weight:400">（民國 {{ preview.year }} 年費率）</span>
+      {% if not preview.employed %}
+        <span class="tag warn">這個月他不在職</span>
+      {% endif %}</h3>
+    <table class="compact">
+      <thead><tr><th>項目</th><th class="num">投保薪資</th><th class="num">投保天數</th>
+        <th class="num">員工自付</th><th class="num">公司負擔</th></tr></thead>
+      <tbody>
+        <tr><th>勞保{{ '（不含就保）' if not emp.employment_insured }}</th>
+          <td class="num">{{ preview.labor.insured_salary | money }}</td>
+          <td class="num">{{ preview.labor.days }}</td>
+          <td class="num">{{ preview.labor.employee_fee | money }}</td>
+          <td class="num">{{ preview.labor.employer_fee | money }}</td></tr>
+        <tr><th>職災保險</th>
+          <td class="num">{{ preview.labor.occupational_salary | money }}</td>
+          <td class="num">{{ preview.labor.occupational_days }}</td>
+          <td class="num">—</td>
+          <td class="num">{{ preview.labor.occupational_fee | money }}</td></tr>
+        <tr><th>健保（{{ emp.health_role }}）</th>
+          <td class="num">{{ preview.health.insured_salary | money }}</td>
+          <td class="num muted">整月制</td>
+          <td class="num">{{ preview.health.employee_fee | money }}</td>
+          <td class="num">{{ preview.health.employer_fee | money }}</td></tr>
+        <tr><th>勞退（自提 {{ (preview.pension.self_rate * 100) | round(0) | int }}%）</th>
+          <td class="num">{{ preview.pension.pension_salary | money }}</td>
+          <td class="num">{{ preview.pension.days }}</td>
+          <td class="num">{{ preview.pension.employee_fee | money }}</td>
+          <td class="num">{{ preview.pension.employer_fee | money }}</td></tr>
+      </tbody>
+    </table>
+    <p class="hint">
+      投保天數一律以 30 天制計算，月中到職／離職按日折算
+      （7/2 到職 → 7 月 29 天，8 月起才是 30 天；健保則是整月有或整月沒有）。
+      {% if preview.periods %}上面可以<b>切換月份</b>，看的是
+      <b>{{ preview.month_label }}</b>。{% if emp.resigned_on %}
+      離職的人預設顯示他<b>最後一個在職的月份</b>。{% endif %}{% else %}
+      目前還沒有建立任何薪資期間，所以先用今天所在的月份試算。{% endif %}
+    </p>
+    <p class="hint">投保天數 {{ preview.labor.days }} 天（以 30 天制計算）。
+      {% for n in [preview.labor.note, preview.pension.note] if n %}<br>· {{ n }}{% endfor %}</p>
+  </div>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h3>眷屬健保</h3>
+  {% if emp.dependants %}
+  <div class="tablewrap">
+  <table class="compact">
+    <thead><tr><th>姓名</th><th>稱謂</th><th>身分證字號</th><th>出生日期</th><th>加保</th><th>退保</th><th>備註</th><th></th></tr></thead>
+    <tbody>
+    {% for d in emp.dependants %}
+      <tr>
+        <td>{{ d.name }}</td><td>{{ d.relation or '' }}</td><td>{{ d.national_id or '' }}</td>
+        <td>{{ d.birth_date | ymd }}</td><td>{{ d.insured_on | ymd }}</td><td>{{ d.uninsured_on | ymd }}</td>
+        <td class="wrapcell muted">{{ d.note or '' }}</td>
+        <td><form method="post" action="/employees/{{ emp.id }}/dependants/{{ d.id }}/delete" style="display:inline">
+          <button class="btn sm danger" data-confirm="確定刪除眷屬 {{ d.name }}？">刪除</button></form></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="hint">健保費以「本人＋眷屬」逐份計收，第 4 位（含）以上免收。</p>
+  {% else %}
+  <p class="muted">尚未登錄眷屬。</p>
+  {% endif %}
+
+  <h4 style="margin-top:16px">新增眷屬</h4>
+  <form method="post" action="/employees/{{ emp.id }}/dependants" class="inline">
+    <div class="field" style="width:130px"><label>姓名 *</label><input type="text" name="name" required></div>
+    <div class="field" style="width:100px"><label>稱謂</label>
+      <select name="relation"><option value="">—</option>
+        {% for r in ['配偶','子女','父','母','其他'] %}<option>{{ r }}</option>{% endfor %}</select></div>
+    <div class="field" style="width:130px"><label>身分證字號</label><input type="text" name="national_id" maxlength="10"></div>
+    <div class="field" style="width:150px"><label>出生日期</label><input type="date" name="birth_date"></div>
+    <div class="field" style="width:150px"><label>加保日期</label><input type="date" name="insured_on"></div>
+    <div class="field" style="width:150px"><label>退保日期</label><input type="date" name="uninsured_on"></div>
+    <button class="btn primary">新增</button>
+  </form>
+</div>
+
+<div class="card">
+  <h3>特別休假</h3>
+  {% if entitlements %}
+  <div class="tablewrap">
+  <table class="compact">
+    <thead><tr><th>年資</th><th>特休期間</th><th class="num">天數</th><th class="num">時數</th>
+      <th class="num">已休</th><th class="num">折現</th><th class="num">折現金額</th>
+      <th class="num">結餘</th><th>備註</th><th></th></tr></thead>
+    <tbody>
+    {% for a in entitlements %}
+      <tr>
+        <form method="post" action="/employees/{{ emp.id }}/annual-leave/{{ a.id }}">
+        <td>{{ a.seniority_label }}</td>
+        <td>{{ a.period_start | ymd }} ~ {{ a.period_end | ymd }}</td>
+        <td class="num">{{ a.days }}</td>
+        <td class="num">{{ a.hours }}</td>
+        <td class="num"><input type="number" name="used_hours" step="0.5" value="{{ a.used_hours }}" style="width:74px"></td>
+        <td class="num"><input type="number" name="cashed_hours" step="0.5" value="{{ a.cashed_hours }}" style="width:74px"></td>
+        <td class="num"><input type="number" name="cashed_amount" step="1" value="{{ a.cashed_amount | round(0) | int }}" style="width:88px"></td>
+        <td class="num {{ 'neg' if a.balance_hours < 0 }}">{{ a.balance_hours }}</td>
+        <td><input type="text" name="note" value="{{ a.note or '' }}" style="width:150px"></td>
+        <td><button class="btn sm">存</button></td>
+        </form>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="hint">依勞基法第 38 條、以週年制計算。特休未休折現金額請一併填到當月「加減項 → 免稅特休未休」。</p>
+  {% else %}
+  <p class="muted">尚未滿 6 個月，還沒有特休。</p>
+  {% endif %}
+</div>
+
+{% if emp.salary_changes %}
+<div class="card">
+  <h3>薪資與異動紀錄</h3>
+  <div class="tablewrap">
+  <table class="compact">
+    <thead><tr><th>生效日</th><th>項目</th><th>原值</th><th>新值</th><th>說明</th></tr></thead>
+    <tbody>
+    {% for c in emp.salary_changes %}
+      <tr><td>{{ c.effective_from | ymd }}</td><td>{{ c.field }}</td>
+        <td>{{ c.old_value or '' }}</td><td>{{ c.new_value or '' }}</td>
+        <td class="wrapcell muted">{{ c.note or '' }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+{% endif %}
+
+{% if history %}
+<div class="card">
+  <h3>近期薪資</h3>
+  <div class="tablewrap">
+  <table class="compact">
+    <thead><tr><th>期間</th><th class="num">應發</th><th class="num">勞保</th><th class="num">健保</th>
+      <th class="num">勞退自提</th><th class="num">轉帳金額</th></tr></thead>
+    <tbody>
+    {% for h in history %}
+      {% set q = periods | selectattr('id', 'equalto', h.period_id) | first %}
+      <tr><td>{{ q.label if q else h.period_id }}</td>
+        <td class="num">{{ (h.gross_fulltime + h.gross_parttime) | money }}</td>
+        <td class="num neg">{{ h.labor_fee | money }}</td>
+        <td class="num neg">{{ h.health_fee | money }}</td>
+        <td class="num neg">{{ h.pension_self | money }}</td>
+        <td class="num"><strong>{{ h.transfer_amount | money }}</strong></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

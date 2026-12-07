@@ -19,7 +19,7 @@ A single-machine web app built for one beverage shop. It turns POS punch records
 
 ## Background and motivation
 
-The system was built for one beverage shop, to streamline its monthly payroll calculation. The shop's payroll used to live in an Excel workbook built on cross-sheet lookups; the system moves the same reference data (insurance bracket tables, leave types, bonus tiers, salary base) into a local SQLite database and recalculates each month from punches, shifts, leave and adjustment records. Many calculation details follow that shop's own rules, so it is not a general-purpose payroll system for every shop.
+The system was built for one beverage shop, to streamline its monthly payroll calculation. The shop's payroll used to live in an Excel workbook built on cross-sheet lookups; the system moves the same reference data (insurance bracket tables, leave types, bonus tiers, salary base) into a local SQLite database and recalculates each month from punches, shifts, leave and adjustment records. Many calculation details follow that shop's own rules, so it is not a general-purpose payroll system for every shop. The shop currently uses this system for its monthly payroll.
 
 `seed/extract.py` reads the reference tables from the source workbook into JSON files under `seed/data/`.
 Records are linked by employee code instead of employee name. All data stays on the local machine, and the server listens only on `127.0.0.1`.
